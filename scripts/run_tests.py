@@ -62,7 +62,9 @@ def main() -> int:
         return 2
 
     cmd = [str(py), "-m", "pytest", "tests", "-q"]
-    print(f"running: {' '.join(cmd)}  (cwd={ROOT})")
+    # flush=True: the banner must reach a pipe before the child's pytest
+    # output does (parent stdout is block-buffered when piped).
+    print(f"running: {' '.join(cmd)}  (cwd={ROOT})", flush=True)
     try:
         return subprocess.run(cmd, cwd=str(ROOT)).returncode
     except OSError as exc:
