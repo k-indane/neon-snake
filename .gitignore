@@ -1,0 +1,17 @@
+# Environments
+.venv/
+
+# Python artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# PyInstaller artifacts
+build/
+dist/
+NeonSnake.spec/
+*.spec
+
+# Misc
+Thumbs.db
+desktop.ini
