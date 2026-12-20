@@ -93,10 +93,10 @@ Risks / Follow-ups: <...>
 
 ## 6. Status Log (orchestrator keeps current)
 
-- [x] G0 setup — repo, venv, deps, headless check, PLAN+SPEC committed.
-- [ ] Stage A — dev1 (game), dev2 (build infra) — IN PROGRESS
-- [ ] Gate 1 — QA source review
+- [x] G0 setup — repo, venv, deps, headless check, PLAN+SPEC committed (`2f1e50c`).
+- [x] Stage A — dev1 game (`f86dfa7`: core/renderer/CLI, 17 tests/73 assertions, smoke verified); dev2 infra (`146fe3b`: build pipeline, scripts, icon, README). Both handoffs committed; tree clean.
+- [ ] Gate 1 — QA source review — **IN PROGRESS**. Orchestrator rulings: `scripts/make_icon.py` APPROVED (dev2 owns `scripts/**`); `run_game.py` bare `main()` confirmed — does not swallow `SystemExit` (answers dev1's question).
 - [ ] Stage B — fix rounds (if needed)
 - [ ] Stage C — exe build
-- [ ] Gate 2 — QA exe verification + sign-off
+- [ ] Gate 2 — QA exe verification + sign-off (+ orchestrator visual eye-pass on QA-rendered PNG frames)
 - [ ] Stage D — delivery to user
