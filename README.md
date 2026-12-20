@@ -28,8 +28,10 @@ python -m venv .venv
 # 2. Activate it
 #    Windows (cmd/PowerShell):
 .venv\Scripts\activate
-#    Windows (Git Bash) / Linux / macOS:
-source .venv/bin/activate   # Git Bash: source .venv/Scripts/activate
+#    Windows (Git Bash):
+source .venv/Scripts/activate
+#    Linux / macOS:
+source .venv/bin/activate
 
 # 3. Install dependencies
 pip install -r requirements.txt
