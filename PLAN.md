@@ -95,8 +95,8 @@ Risks / Follow-ups: <...>
 
 - [x] G0 setup — repo, venv, deps, headless check, PLAN+SPEC committed (`2f1e50c`).
 - [x] Stage A — dev1 game (`f86dfa7`: core/renderer/CLI, 17 tests/73 assertions, smoke verified); dev2 infra (`146fe3b`: build pipeline, scripts, icon, README). Both handoffs committed; tree clean.
-- [ ] Gate 1 — QA source review — **IN PROGRESS**. Orchestrator rulings: `scripts/make_icon.py` APPROVED (dev2 owns `scripts/**`); `run_game.py` bare `main()` confirmed — does not swallow `SystemExit` (answers dev1's question).
-- [ ] Stage B — fix rounds (if needed)
+- [x] Gate 1 — QA source review — round-1 verdict: **FAIL** (0 BLOCKER, 1 MAJOR, 1 MINOR; report `f871399 [qa]`). All five G1 criteria PASS; dev1's claims reproduced byte-for-byte. Defects: **D1 MAJOR @dev2** (icon ICO rows written top-down → vertically flipped in spec-compliant decoders; would be baked into exe at Stage C), **D2 MINOR @dev2** (run_tests.py banner prints after pytest output when piped). Orchestrator visual pass on QA's 5 frames: playing frame + game-over text clean; filed **V1 MINOR @dev1** (MENU: decorative snake/orb overlap the "Arrows / WASD" text; controls column ragged), **V2 MINOR @dev1** (PAUSED lacks SPEC §7 dim layer), **V3 MINOR @dev1** (eat particles read as faint white specks — brighten + color-match food).
+- [ ] Stage B — fix round 1/2 — **IN PROGRESS**: D1+D2 relayed to dev2, V1–V3 relayed to dev1 (parallel `continue` messages). Exit: fixes committed + Gate 1b re-run + orchestrator visual re-pass.
 - [ ] Stage C — exe build
 - [ ] Gate 2 — QA exe verification + sign-off (+ orchestrator visual eye-pass on QA-rendered PNG frames)
 - [ ] Stage D — delivery to user
