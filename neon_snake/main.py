@@ -258,6 +258,7 @@ def run_windowed(seed: int | None, fps: int) -> int:
         else:
             accumulator = 0.0
         renderer.draw(game, dt, elapsed)
+        pygame.display.flip()  # present the frame; without this the window stays black
     pygame.quit()
     return 0
 
