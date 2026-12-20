@@ -34,13 +34,23 @@ HUD_LINE = (0x1E, 0x2A, 0x44)
 TEXT_COLOR = (0xE6, 0xF7, 0xFF)
 DIM_TEXT = (0x9F, 0xB4, 0xC8)
 TITLE_SHADOW = (0x0F, 0x3A, 0x24)
-VEIL = (0, 0, 0, 150)
+VEIL = (2, 4, 10, 185)  # near-black translucent dim layer behind overlays
 
 PARTICLE_COUNT_RANGE = (10, 16)  # per SPEC §7
 PARTICLE_TTL_RANGE = (0.35, 0.45)  # ~0.4 s per SPEC §7
-PARTICLE_GRAVITY = 260.0  # px/s²
+PARTICLE_GRAVITY = 160.0  # px/s² — light droop keeps the ring clearly radial
+PARTICLE_RADIUS_RANGE = (2.5, 4.5)
+PARTICLE_SPEED_RANGE = (95.0, 155.0)
+PARTICLE_ANGLE_JITTER = 0.12  # radians of randomness around even spacing
 
-BURST_COLORS = (FOOD_COLOR, SNAKE_BODY, (255, 255, 255))
+# Food-colored burst palette with a white-hot core (Gate 1 fix V3).
+BURST_COLORS = (
+    (0xFF, 0x4D, 0x6D),  # food magenta-red
+    (0xFF, 0x7A, 0x92),  # light pink
+    (0xFF, 0x2D, 0x55),  # hot red
+    (0xFF, 0xD6, 0xE0),  # pale pink
+)
+BURST_CORE = (0xFF, 0xF2, 0xF5)  # white-hot center dot
 
 
 def window_size(width: int, height: int) -> tuple[int, int]:
@@ -94,8 +104,10 @@ class Renderer:
         self._detect_eat(game)
         self.screen.fill(BG_COLOR)
         self.screen.blit(self._grid, (0, HUD_HEIGHT))
-        self._draw_food(game, elapsed)
-        self._draw_snake(game)
+        if game.state is not GameState.MENU:
+            # MENU keeps the field clear so overlay text is never obscured.
+            self._draw_food(game, elapsed)
+            self._draw_snake(game)
         self._update_particles(dt)
         self._draw_particles()
         self._draw_hud(game)
@@ -209,11 +221,22 @@ class Renderer:
         self._prev_score = game.score
 
     def _spawn_burst(self, game: Game) -> None:
-        """Emit 10–16 sparks from the head (where the food was eaten)."""
+        """Emit 10–16 food-colored sparks as an evenly spaced radial ring.
+
+        Angles are evenly distributed around a random base angle (with a
+        small jitter) and speeds are near-uniform, so the burst reads as a
+        deliberate neon ring rather than random noise.
+        """
         cx, cy = self._cell_center(*game.snake[0])
-        for _ in range(random.randint(*PARTICLE_COUNT_RANGE)):
-            angle = random.uniform(0.0, math.tau)
-            speed = random.uniform(60.0, 170.0)
+        count = random.randint(*PARTICLE_COUNT_RANGE)
+        base_angle = random.uniform(0.0, math.tau)
+        for i in range(count):
+            angle = (
+                base_angle
+                + i * math.tau / count
+                + random.uniform(-PARTICLE_ANGLE_JITTER, PARTICLE_ANGLE_JITTER)
+            )
+            speed = random.uniform(*PARTICLE_SPEED_RANGE)
             self._particles.append(
                 _Particle(
                     x=float(cx),
@@ -222,7 +245,7 @@ class Renderer:
                     vy=math.sin(angle) * speed,
                     life=0.0,
                     ttl=random.uniform(*PARTICLE_TTL_RANGE),
-                    radius=random.uniform(1.5, 3.5),
+                    radius=random.uniform(*PARTICLE_RADIUS_RANGE),
                     color=random.choice(BURST_COLORS),
                 )
             )
@@ -241,16 +264,31 @@ class Renderer:
         self._particles = alive
 
     def _draw_particles(self) -> None:
-        """Blit every live particle with an alpha that fades over its life."""
+        """Blit each particle as a soft halo around a bright core.
+
+        Every spark is a colored disc with a white-hot center dot inside a
+        translucent halo; alpha holds near maximum for the first half of
+        the lifetime and then fades (1 − t²), keeping the burst bright.
+        """
         for p in self._particles:
-            alpha = int(255 * (1.0 - p.life / p.ttl))
+            t = p.life / p.ttl
+            alpha = int(255 * max(0.0, 1.0 - t * t))
             if alpha <= 0:
                 continue
-            r = max(1, int(p.radius))
-            size = r * 2 + 2
-            surf = pygame.Surface((size, size), pygame.SRCALPHA)
-            pygame.draw.circle(surf, (*p.color, alpha), (r + 1, r + 1), r)
-            self.screen.blit(surf, (int(p.x) - r - 1, int(p.y) - r - 1))
+            r = max(2, int(p.radius))
+            px, py = int(p.x), int(p.y)
+            halo_r = int(r * 2.2) + 1
+            halo = pygame.Surface((halo_r * 2 + 2, halo_r * 2 + 2), pygame.SRCALPHA)
+            pygame.draw.circle(
+                halo, (*p.color, int(alpha * 0.35)), (halo_r + 1, halo_r + 1), halo_r
+            )
+            self.screen.blit(halo, (px - halo_r - 1, py - halo_r - 1))
+            core = pygame.Surface((r * 2 + 2, r * 2 + 2), pygame.SRCALPHA)
+            pygame.draw.circle(core, (*p.color, alpha), (r + 1, r + 1), r)
+            pygame.draw.circle(
+                core, (*BURST_CORE, alpha), (r + 1, r + 1), max(1, r // 2)
+            )
+            self.screen.blit(core, (px - r - 1, py - r - 1))
 
     # -- overlays ----------------------------------------------------------------
 
@@ -270,14 +308,26 @@ class Renderer:
                 height // 3 + 70,
             )
             controls = (
-                "Arrows / WASD    turn",
-                "Space / P        pause",
-                "R                restart",
-                "Esc              quit",
+                ("Arrows / WASD", "turn"),
+                ("Space / P", "pause"),
+                ("R", "restart"),
+                ("Esc", "quit"),
             )
+            key_surfs = [
+                self._small_font.render(k, True, SNAKE_BODY) for k, _ in controls
+            ]
+            act_surfs = [
+                self._small_font.render(a, True, DIM_TEXT) for _, a in controls
+            ]
+            key_col = max(s.get_width() for s in key_surfs)
+            act_col = max(s.get_width() for s in act_surfs)
+            gap = 28
+            x0 = cx - (key_col + gap + act_col) // 2
             y = height // 2 + 40
-            for line in controls:
-                self._center_text(line, self._small_font, DIM_TEXT, cx, y)
+            for key_surf, act_surf in zip(key_surfs, act_surfs):
+                # Fixed-width key column (right-aligned) + action column.
+                self.screen.blit(key_surf, (x0 + key_col - key_surf.get_width(), y))
+                self.screen.blit(act_surf, (x0 + key_col + gap, y))
                 y += 26
         elif game.state is GameState.GAME_OVER:
             self._veil_blit()
