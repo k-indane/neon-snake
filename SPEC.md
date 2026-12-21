@@ -34,7 +34,7 @@ neon-snake/                  repo root (git branch main)
 
 ## 3. Game rules
 
-- Grid: default **24 × 18 cells** (renderer picks pixel cell size; window = grid + HUD bar).
+- Grid: default **24 × 18 cells**. Window is a fixed **1920 × 1080** (1080p); the renderer picks the largest square pixel cell that fits under the HUD bar and centres the board.
 - Snake starts length 3, centered, moving RIGHT.
 - Exactly one food item at a time; never spawns on a snake cell.
 - Eating: snake grows by 1, score += 10, tick speed × 1.04 (start 8 ticks/s, cap 20 ticks/s).

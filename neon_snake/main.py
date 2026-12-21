@@ -218,7 +218,7 @@ def run_windowed(seed: int | None, fps: int) -> int:
 
     game = Game(seed=seed)
     pygame.init()
-    screen = pygame.display.set_mode(window_size(game.width, game.height))
+    screen = pygame.display.set_mode(window_size())
     pygame.display.set_caption("Neon Snake")
     renderer = Renderer(screen, game)
     clock = pygame.time.Clock()

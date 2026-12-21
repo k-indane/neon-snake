@@ -4,6 +4,11 @@ The renderer holds no game rules: each frame it reads a
 :class:`~neon_snake.core.Game` and paints the board, HUD, state overlays
 and the eat-particle burst. Its only internal state is cosmetic (fonts,
 pre-rendered grid/glow/veil surfaces and the live particle list).
+
+Presentation is 1080p: the window is a fixed 1920×1080 and the renderer
+derives the pixel cell size from the grid (the largest square cell that
+fits under the HUD bar), centring the board. Fonts and particle juice
+scale with the cell size relative to the 48 px design baseline.
 """
 
 from __future__ import annotations
@@ -17,8 +22,10 @@ import pygame
 from .core import Game, GameState
 
 # -- layout ----------------------------------------------------------------
-CELL_SIZE = 28  # pixels per grid cell
-HUD_HEIGHT = 48  # top bar height in pixels
+WINDOW_WIDTH = 1920  # fixed 1080p window (16:9)
+WINDOW_HEIGHT = 1080
+BASE_CELL = 48       # design-baseline cell size fonts/juice scale from
+HUD_HEIGHT = 72      # top bar height in pixels
 FONT_NAME = "consolas"
 
 # -- palette (SPEC §7) -------------------------------------------------------
@@ -38,9 +45,9 @@ VEIL = (2, 4, 10, 185)  # near-black translucent dim layer behind overlays
 
 PARTICLE_COUNT_RANGE = (10, 16)  # per SPEC §7
 PARTICLE_TTL_RANGE = (0.35, 0.45)  # ~0.4 s per SPEC §7
-PARTICLE_GRAVITY = 160.0  # px/s² — light droop keeps the ring clearly radial
-PARTICLE_RADIUS_RANGE = (2.5, 4.5)
-PARTICLE_SPEED_RANGE = (95.0, 155.0)
+PARTICLE_GRAVITY = 160.0  # px/s² baseline — light droop keeps the ring radial
+PARTICLE_RADIUS_RANGE = (2.5, 4.5)  # baseline px at BASE_CELL
+PARTICLE_SPEED_RANGE = (95.0, 155.0)  # baseline px/s at BASE_CELL
 PARTICLE_ANGLE_JITTER = 0.12  # radians of randomness around even spacing
 
 # Food-colored burst palette with a white-hot core (Gate 1 fix V3).
@@ -53,9 +60,9 @@ BURST_COLORS = (
 BURST_CORE = (0xFF, 0xF2, 0xF5)  # white-hot center dot
 
 
-def window_size(width: int, height: int) -> tuple[int, int]:
-    """Pixel size of the game window for a ``width``×``height`` grid."""
-    return (width * CELL_SIZE, height * CELL_SIZE + HUD_HEIGHT)
+def window_size() -> tuple[int, int]:
+    """Pixel size of the game window: fixed 1920×1080 (1080p)."""
+    return (WINDOW_WIDTH, WINDOW_HEIGHT)
 
 
 @dataclass
@@ -78,18 +85,38 @@ class Renderer:
     def __init__(self, screen: pygame.Surface, game: Game) -> None:
         """Build fonts and pre-rendered surfaces for the given screen."""
         self.screen = screen
-        self._grid_width = game.width * CELL_SIZE
-        self._grid_height = game.height * CELL_SIZE
+        sw, sh = screen.get_size()
+        self._hud_h = HUD_HEIGHT
+        avail_w = sw
+        avail_h = sh - self._hud_h
+        # Largest square cell that fits the whole grid under the HUD bar.
+        self._cell = max(8, min(avail_w // game.width, avail_h // game.height))
+        self._board_w = self._cell * game.width
+        self._board_h = self._cell * game.height
+        self._off_x = (sw - self._board_w) // 2
+        self._off_y = self._hud_h + (avail_h - self._board_h) // 2
+        # Juice scale relative to the 48 px design baseline.
+        s = self._scale = self._cell / BASE_CELL
         self._particles: list[_Particle] = []
         self._prev_score = game.score
         self._grid = self._build_grid()
         self._head_glow = self._build_head_glow()
         self._veil = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         self._veil.fill(VEIL)
-        self._hud_font = pygame.font.SysFont(FONT_NAME, 20)
-        self._small_font = pygame.font.SysFont(FONT_NAME, 16)
-        self._big_font = pygame.font.SysFont(FONT_NAME, 30, bold=True)
-        self._title_font = pygame.font.SysFont(FONT_NAME, 46, bold=True)
+        self._hud_font = pygame.font.SysFont(FONT_NAME, max(16, round(28 * s)))
+        self._small_font = pygame.font.SysFont(FONT_NAME, max(14, round(22 * s)))
+        self._big_font = pygame.font.SysFont(
+            FONT_NAME, max(20, round(42 * s)), bold=True
+        )
+        self._title_font = pygame.font.SysFont(
+            FONT_NAME, max(28, round(64 * s)), bold=True
+        )
+        self._p_radius = (
+            PARTICLE_RADIUS_RANGE[0] * s,
+            PARTICLE_RADIUS_RANGE[1] * s,
+        )
+        self._p_speed = (PARTICLE_SPEED_RANGE[0] * s, PARTICLE_SPEED_RANGE[1] * s)
+        self._p_gravity = PARTICLE_GRAVITY * s
 
     # -- frame ---------------------------------------------------------
 
@@ -103,7 +130,16 @@ class Renderer:
         """
         self._detect_eat(game)
         self.screen.fill(BG_COLOR)
-        self.screen.blit(self._grid, (0, HUD_HEIGHT))
+        self.screen.blit(self._grid, (self._off_x, self._off_y))
+        # Subtle frame so the centred board reads as intentional in the
+        # 16:9 window (the side margins are plain background).
+        pygame.draw.rect(
+            self.screen,
+            HUD_LINE,
+            (self._off_x, self._off_y, self._board_w, self._board_h),
+            2,
+            border_radius=6,
+        )
         if game.state is not GameState.MENU:
             # MENU keeps the field clear so overlay text is never obscured.
             self._draw_food(game, elapsed)
@@ -118,25 +154,25 @@ class Renderer:
     def _cell_center(self, x: int, y: int) -> tuple[int, int]:
         """Pixel-space center of grid cell ``(x, y)``."""
         return (
-            x * CELL_SIZE + CELL_SIZE // 2,
-            HUD_HEIGHT + y * CELL_SIZE + CELL_SIZE // 2,
+            self._off_x + x * self._cell + self._cell // 2,
+            self._off_y + y * self._cell + self._cell // 2,
         )
 
     # -- static surfaces ---------------------------------------------------
 
     def _build_grid(self) -> pygame.Surface:
         """Pre-render the subtle white grid (~4 % alpha)."""
-        surf = pygame.Surface((self._grid_width, self._grid_height), pygame.SRCALPHA)
+        surf = pygame.Surface((self._board_w, self._board_h), pygame.SRCALPHA)
         line = (255, 255, 255, GRID_ALPHA)
-        for gx in range(0, self._grid_width + 1, CELL_SIZE):
-            pygame.draw.line(surf, line, (gx, 0), (gx, self._grid_height))
-        for gy in range(0, self._grid_height + 1, CELL_SIZE):
-            pygame.draw.line(surf, line, (0, gy), (self._grid_width, gy))
+        for gx in range(0, self._board_w + 1, self._cell):
+            pygame.draw.line(surf, line, (gx, 0), (gx, self._board_h))
+        for gy in range(0, self._board_h + 1, self._cell):
+            pygame.draw.line(surf, line, (0, gy), (self._board_w, gy))
         return surf
 
     def _build_head_glow(self) -> pygame.Surface:
         """Pre-render the soft translucent glow behind the snake head."""
-        radius = int(CELL_SIZE * 0.95)
+        radius = int(self._cell * 0.95)
         surf = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
         center = (radius, radius)
         pygame.draw.circle(surf, (*SNAKE_HEAD, 35), center, radius)
@@ -149,7 +185,7 @@ class Renderer:
         """Draw the pulsing food orb with its glow halo."""
         cx, cy = self._cell_center(*game.food)
         pulse = 1.0 + 0.18 * math.sin(elapsed * 5.0)
-        radius = max(2, int(CELL_SIZE * 0.30 * pulse))
+        radius = max(2, int(self._cell * 0.30 * pulse))
         halo_radius = int(radius * 2.1)
         halo = pygame.Surface(
             (halo_radius * 2 + 2, halo_radius * 2 + 2), pygame.SRCALPHA
@@ -175,42 +211,48 @@ class Renderer:
         self.screen.blit(
             glow, (hx - glow.get_width() // 2, hy - glow.get_height() // 2)
         )
-        inset = 2
+        inset = max(2, round(2 * self._scale))
+        radius = max(4, round(8 * self._scale))
         for index, (x, y) in enumerate(game.snake):
             color = SNAKE_HEAD if index == 0 else SNAKE_BODY
             rect = pygame.Rect(
-                x * CELL_SIZE + inset,
-                HUD_HEIGHT + y * CELL_SIZE + inset,
-                CELL_SIZE - 2 * inset,
-                CELL_SIZE - 2 * inset,
+                self._off_x + x * self._cell + inset,
+                self._off_y + y * self._cell + inset,
+                self._cell - 2 * inset,
+                self._cell - 2 * inset,
             )
-            pygame.draw.rect(self.screen, color, rect, border_radius=8)
+            pygame.draw.rect(self.screen, color, rect, border_radius=radius)
         self._draw_eyes(game, hx, hy)
 
     def _draw_eyes(self, game: Game, hx: int, hy: int) -> None:
         """Draw two eyes on the head, oriented along the travel direction."""
         dx, dy = game.direction.delta
         px, py = -dy, dx  # perpendicular to travel
-        forward, side = CELL_SIZE * 0.18, CELL_SIZE * 0.20
+        forward, side = self._cell * 0.18, self._cell * 0.20
+        eye_r = max(2, round(3 * self._scale))
         for sign in (-1, 1):
             ex = int(hx + dx * forward + px * side * sign)
             ey = int(hy + dy * forward + py * side * sign)
-            pygame.draw.circle(self.screen, EYE_COLOR, (ex, ey), 3)
+            pygame.draw.circle(self.screen, EYE_COLOR, (ex, ey), eye_r)
 
     # -- HUD ------------------------------------------------------------------
 
     def _draw_hud(self, game: Game) -> None:
-        """Draw the top bar: score left, best right (monospace, ~20 px)."""
+        """Draw the top bar: score left, best right (monospace)."""
         width = self.screen.get_width()
-        pygame.draw.rect(self.screen, HUD_BG, (0, 0, width, HUD_HEIGHT))
+        pygame.draw.rect(self.screen, HUD_BG, (0, 0, width, self._hud_h))
         pygame.draw.line(
-            self.screen, HUD_LINE, (0, HUD_HEIGHT - 1), (width - 1, HUD_HEIGHT - 1)
+            self.screen,
+            HUD_LINE,
+            (0, self._hud_h - 1),
+            (width - 1, self._hud_h - 1),
         )
         score = self._hud_font.render(f"SCORE {game.score}", True, SNAKE_BODY)
         best = self._hud_font.render(f"BEST {game.best}", True, TEXT_COLOR)
-        y = (HUD_HEIGHT - score.get_height()) // 2
-        self.screen.blit(score, (12, y))
-        self.screen.blit(best, (width - best.get_width() - 12, y))
+        y = (self._hud_h - score.get_height()) // 2
+        pad = max(8, round(12 * self._scale))
+        self.screen.blit(score, (pad, y))
+        self.screen.blit(best, (width - best.get_width() - pad, y))
 
     # -- particles ---------------------------------------------------------------
 
@@ -236,7 +278,7 @@ class Renderer:
                 + i * math.tau / count
                 + random.uniform(-PARTICLE_ANGLE_JITTER, PARTICLE_ANGLE_JITTER)
             )
-            speed = random.uniform(*PARTICLE_SPEED_RANGE)
+            speed = random.uniform(*self._p_speed)
             self._particles.append(
                 _Particle(
                     x=float(cx),
@@ -245,7 +287,7 @@ class Renderer:
                     vy=math.sin(angle) * speed,
                     life=0.0,
                     ttl=random.uniform(*PARTICLE_TTL_RANGE),
-                    radius=random.uniform(*PARTICLE_RADIUS_RANGE),
+                    radius=random.uniform(*self._p_radius),
                     color=random.choice(BURST_COLORS),
                 )
             )
@@ -259,7 +301,7 @@ class Renderer:
                 continue
             p.x += p.vx * dt
             p.y += p.vy * dt
-            p.vy += PARTICLE_GRAVITY * dt
+            p.vy += self._p_gravity * dt
             alive.append(p)
         self._particles = alive
 
@@ -297,6 +339,7 @@ class Renderer:
         width = self.screen.get_width()
         height = self.screen.get_height()
         cx = width // 2
+        s = self._scale
         if game.state is GameState.MENU:
             self._veil_blit()
             self._draw_title("NEON SNAKE", cx, height // 3)
@@ -305,7 +348,7 @@ class Renderer:
                 self._big_font,
                 TEXT_COLOR,
                 cx,
-                height // 3 + 70,
+                height // 3 + round(70 * s),
             )
             controls = (
                 ("Arrows / WASD", "turn"),
@@ -321,14 +364,15 @@ class Renderer:
             ]
             key_col = max(s.get_width() for s in key_surfs)
             act_col = max(s.get_width() for s in act_surfs)
-            gap = 28
+            gap = max(16, round(28 * s))
             x0 = cx - (key_col + gap + act_col) // 2
-            y = height // 2 + 40
+            y = height // 2 + round(40 * s)
+            line_h = max(18, round(26 * s))
             for key_surf, act_surf in zip(key_surfs, act_surfs):
                 # Fixed-width key column (right-aligned) + action column.
                 self.screen.blit(key_surf, (x0 + key_col - key_surf.get_width(), y))
                 self.screen.blit(act_surf, (x0 + key_col + gap, y))
-                y += 26
+                y += line_h
         elif game.state is GameState.GAME_OVER:
             self._veil_blit()
             self._draw_title(
@@ -343,14 +387,14 @@ class Renderer:
                 self._big_font,
                 TEXT_COLOR,
                 cx,
-                height // 3 + 70,
+                height // 3 + round(70 * s),
             )
             self._center_text(
                 "Press R to restart · Esc to quit",
                 self._small_font,
                 DIM_TEXT,
                 cx,
-                height // 3 + 120,
+                height // 3 + round(120 * s),
             )
         elif game.state is GameState.PAUSED:
             self._veil_blit()
@@ -380,5 +424,6 @@ class Renderer:
         surf = self._title_font.render(text, True, color)
         shad = self._title_font.render(text, True, shadow)
         rect = surf.get_rect(center=(cx, cy))
-        self.screen.blit(shad, rect.move(3, 3))
+        off = max(2, round(3 * self._scale))
+        self.screen.blit(shad, rect.move(off, off))
         self.screen.blit(surf, rect)
