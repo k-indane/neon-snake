@@ -30,6 +30,7 @@ This repo is deliberately small. Every change must reduce or justify clutter:
 | `neon_snake/core.py` | Game rules: grid, snake, food, scoring, speed. **Pure — never import pygame.** |
 | `neon_snake/theme.py` | Palette + `Layout` geometry (cell size, offsets, single `px()` scaling rule). Pure. |
 | `neon_snake/particles.py` | Eat-burst particle system. |
+| `neon_snake/music.py` | Background music: track discovery, fade loop, volume. Imported lazily like the renderer. |
 | `neon_snake/renderer.py` | All pygame drawing. No game rules, no geometry math. |
 | `neon_snake/smoke.py` | Headless smoke engine (autopilot + invariants). **No pygame.** |
 | `neon_snake/main.py` | Game loop, input, CLI. pygame imported lazily inside `run_windowed()` only. |
@@ -56,6 +57,9 @@ This repo is deliberately small. Every change must reduce or justify clutter:
   never hardcode pixel sizes in the renderer.
 - Every drawn frame is presented (`pygame.display.flip()`), regression-tested.
 - Seeded RNG stays deterministic (food placement; particle call order).
+- Music is best-effort: missing track or audio device → silent game, never a
+  crash. `assets/music/` is gitignored — copyrighted audio never enters the
+  repo; `build.py` bundles it into the exe only when present.
 
 ## Workflow: develop → QA subagent → commit (mandatory)
 

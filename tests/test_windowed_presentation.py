@@ -47,9 +47,15 @@ def test_windowed_loop_presents_every_drawn_frame(
 
     real_draw = nsr.Renderer.draw
 
-    def counting_draw(self: nsr.Renderer, game, dt: float, elapsed: float) -> None:
+    def counting_draw(
+        self: nsr.Renderer,
+        game,
+        dt: float,
+        elapsed: float,
+        music_volume: float | None = None,
+    ) -> None:
         draws["n"] += 1
-        return real_draw(self, game, dt, elapsed)
+        return real_draw(self, game, dt, elapsed, music_volume=music_volume)
 
     def counting_flip() -> None:
         flips["n"] += 1

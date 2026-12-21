@@ -12,6 +12,9 @@ dist/
 NeonSnake.spec/
 *.spec
 
+# User-supplied music (copyrighted tracks stay out of the repo)
+assets/music/
+
 # Misc
 Thumbs.db
 desktop.ini

@@ -62,6 +62,13 @@ class Renderer:
         self._menu_line_h = lay.px(26, 18)
         self._over_score_dy = lay.px(70)
         self._over_hint_dy = lay.px(120)
+        # PAUSED screen doubles as the music settings panel.
+        self._pause_title_dy = lay.px(110, 70)
+        self._pause_label_dy = lay.px(24, 14)
+        self._vol_bar_dy = lay.px(60, 36)
+        self._vol_bar_w = lay.px(430, 230)
+        self._vol_bar_h = lay.px(16, 10)
+        self._pause_hint_dy = lay.px(125, 78)
         self._particles = ParticleSystem(lay.scale)
         self._prev_score = game.score
         self._grid = self._build_grid()
@@ -75,13 +82,21 @@ class Renderer:
 
     # -- frame ---------------------------------------------------------
 
-    def draw(self, game: Game, dt: float, elapsed: float) -> None:
+    def draw(
+        self,
+        game: Game,
+        dt: float,
+        elapsed: float,
+        music_volume: float | None = None,
+    ) -> None:
         """Render one frame.
 
         Args:
             game: The simulation to visualise (read-only).
             dt: Seconds since the previous frame; drives particles.
             elapsed: Seconds since start; drives the food pulse.
+            music_volume: Current music volume (0–1) for the PAUSED
+                settings panel; ``None`` when no music is available.
         """
         self._detect_eat(game)
         lay = self._layout
@@ -103,7 +118,7 @@ class Renderer:
         self._particles.update(dt)
         self._particles.draw(self.screen)
         self._draw_hud(game)
-        self._draw_overlay(game)
+        self._draw_overlay(game, music_volume)
 
     # -- geometry helpers ------------------------------------------------
 
@@ -219,7 +234,9 @@ class Renderer:
 
     # -- overlays ----------------------------------------------------------------
 
-    def _draw_overlay(self, game: Game) -> None:
+    def _draw_overlay(
+        self, game: Game, music_volume: float | None = None
+    ) -> None:
         """Draw the MENU / GAME_OVER / PAUSED overlay for the current state."""
         width = self.screen.get_width()
         height = self.screen.get_height()
@@ -237,8 +254,9 @@ class Renderer:
             controls = (
                 ("Arrows / WASD", "turn"),
                 ("Space / P", "pause"),
+                ("Esc", "pause · quit"),
+                ("↑ / ↓ paused", "music volume"),
                 ("R", "restart"),
-                ("Esc", "quit"),
             )
             key_surfs = [
                 self._small_font.render(k, True, SNAKE_BODY) for k, _ in controls
@@ -280,7 +298,51 @@ class Renderer:
             )
         elif game.state is GameState.PAUSED:
             self._veil_blit()
-            self._center_text("PAUSED", self._title_font, TEXT_COLOR, cx, height // 2)
+            cy = height // 2
+            self._center_text(
+                "PAUSED", self._title_font, TEXT_COLOR, cx, cy - self._pause_title_dy
+            )
+            if music_volume is None:
+                self._center_text(
+                    "no music track in assets/music",
+                    self._small_font,
+                    DIM_TEXT,
+                    cx,
+                    cy + self._pause_label_dy,
+                )
+            else:
+                self._center_text(
+                    f"MUSIC VOLUME  {round(music_volume * 100)}%",
+                    self._hud_font,
+                    TEXT_COLOR,
+                    cx,
+                    cy + self._pause_label_dy,
+                )
+                bar_x = cx - self._vol_bar_w // 2
+                bar_y = cy + self._vol_bar_dy
+                pygame.draw.rect(
+                    self.screen,
+                    HUD_LINE,
+                    (bar_x, bar_y, self._vol_bar_w, self._vol_bar_h),
+                    border_radius=self._vol_bar_h // 2,
+                )
+                fill_w = max(
+                    0, min(self._vol_bar_w, int(self._vol_bar_w * music_volume))
+                )
+                if fill_w > 0:
+                    pygame.draw.rect(
+                        self.screen,
+                        SNAKE_BODY,
+                        (bar_x, bar_y, fill_w, self._vol_bar_h),
+                        border_radius=self._vol_bar_h // 2,
+                    )
+            self._center_text(
+                "↑ / ↓ volume · Space / Esc resume",
+                self._small_font,
+                DIM_TEXT,
+                cx,
+                cy + self._pause_hint_dy,
+            )
 
     def _veil_blit(self) -> None:
         """Dim the whole screen with the pre-rendered translucent veil."""

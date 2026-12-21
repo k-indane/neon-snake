@@ -2,8 +2,9 @@
 
 CLI contract (SPEC.md §5):
 
-* ``python -m neon_snake`` — windowed game (arrows/WASD turn, Space/P
-  pause, R restart, Esc quit).
+* ``python -m neon_snake`` — windowed game (arrows/WASD turn, Space/P/Esc
+  pause, arrow keys adjust music volume while paused, R restart, Esc quits
+  from MENU / GAME_OVER).
 * ``--smoke-test N`` — run N logic ticks headless with a seeded greedy
   autopilot (implemented in :mod:`neon_snake.smoke`); prints exactly one
   ``SMOKE OK`` line on success (exit 0) or ``SMOKE FAIL: <reason>`` on
@@ -15,7 +16,7 @@ Design notes:
 
 * pygame is imported **lazily** inside :func:`run_windowed`, never at
   module import time, so ``--smoke-test`` can force the dummy SDL
-  drivers before any pygame import happens (SPEC §5/§9).
+  drivers before any pygame import happens (SPEC §5/§10).
 * :func:`main` returns ``0`` on success and raises ``SystemExit(code)``
   on failure, so a bare ``main()`` call (e.g. ``run_game.py``) still
   propagates a non-zero exit code inside the ``--windowed`` exe.
@@ -82,6 +83,7 @@ def _key_direction(key: int, pygame) -> Direction | None:
 def run_windowed(seed: int | None, fps: int) -> int:
     """Run the interactive windowed game; return 0 when the player quits."""
     import pygame  # lazy: keeps --smoke-test free of any pygame import
+    from .music import VOLUME_STEP, MusicPlayer, find_track
     from .renderer import Renderer
     from .theme import window_size
 
@@ -90,6 +92,8 @@ def run_windowed(seed: int | None, fps: int) -> int:
     screen = pygame.display.set_mode(window_size())
     pygame.display.set_caption("Neon Snake")
     renderer = Renderer(screen, game)
+    music = MusicPlayer(find_track())
+    music.start()  # best-effort: the game runs silently without a track
     clock = pygame.time.Clock()
     fps = max(1, fps)
     running = True
@@ -98,12 +102,22 @@ def run_windowed(seed: int | None, fps: int) -> int:
     while running:
         dt = clock.tick(fps) / 1000.0
         elapsed += dt
+        music.update(elapsed)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN:
                 direction = _key_direction(event.key, pygame)
-                if direction is not None:
+                if game.state is GameState.PAUSED:
+                    # The pause screen is the settings screen: up/right
+                    # raise the music volume, down/left lower it.
+                    if direction in (Direction.UP, Direction.RIGHT):
+                        music.adjust(VOLUME_STEP)
+                    elif direction in (Direction.DOWN, Direction.LEFT):
+                        music.adjust(-VOLUME_STEP)
+                    elif event.key in (pygame.K_SPACE, pygame.K_p, pygame.K_ESCAPE):
+                        game.state = GameState.PLAYING
+                elif direction is not None:
                     if game.state is GameState.MENU:
                         game.start()
                         game.turn(direction)
@@ -112,12 +126,13 @@ def run_windowed(seed: int | None, fps: int) -> int:
                 elif event.key in (pygame.K_SPACE, pygame.K_p):
                     if game.state is GameState.PLAYING:
                         game.state = GameState.PAUSED
-                    elif game.state is GameState.PAUSED:
-                        game.state = GameState.PLAYING
                 elif event.key == pygame.K_r and game.state is GameState.GAME_OVER:
                     game.reset()
                 elif event.key == pygame.K_ESCAPE:
-                    running = False
+                    if game.state is GameState.PLAYING:
+                        game.state = GameState.PAUSED
+                    else:  # MENU or GAME_OVER: nothing to pause, so quit
+                        running = False
         if game.state is GameState.PLAYING:
             accumulator += dt
             interval = 1.0 / game.ticks_per_second
@@ -126,7 +141,12 @@ def run_windowed(seed: int | None, fps: int) -> int:
                 accumulator -= interval
         else:
             accumulator = 0.0
-        renderer.draw(game, dt, elapsed)
+        renderer.draw(
+            game,
+            dt,
+            elapsed,
+            music_volume=music.volume if music.available else None,
+        )
         pygame.display.flip()  # present the frame; without this the window stays black
     pygame.quit()
     return 0

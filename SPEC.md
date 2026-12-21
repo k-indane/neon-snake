@@ -21,6 +21,7 @@ neon-snake/                  repo root (git branch main)
 ├── requirements.txt         deps: pygame-ce>=2.5.8, pyinstaller>=6.22, pytest>=9
 ├── README.md                user-facing docs
 ├── assets/icon.ico          app icon (generated; OPTIONAL but preferred)
+├── assets/music/            user-supplied tracks (gitignored; OPTIONAL)
 ├── neon_snake/              game package
 │   ├── __init__.py
 │   ├── __main__.py          # enables: python -m neon_snake
@@ -28,10 +29,12 @@ neon-snake/                  repo root (git branch main)
 │   ├── smoke.py             # headless smoke-test engine — must NOT import pygame
 │   ├── theme.py             # palette + Layout geometry (pure, no pygame)
 │   ├── particles.py         # eat-burst particle system
+│   ├── music.py             # background music: discovery, fade loop, volume
 │   ├── renderer.py          # all pygame drawing lives here
 │   └── main.py              # loop, input, states, CLI arg parsing
 ├── tests/                   pytest suite (headless): test_core.py,
-│   │                        # test_theme.py, test_windowed_presentation.py
+│   │                        # test_theme.py, test_music.py,
+│   │                        # test_windowed_presentation.py
 └── scripts/
     ├── venv_util.py         # shared repo-venv resolution (build.py + scripts)
     ├── run_tests.py         # headless pytest runner (propagates exit code)
@@ -99,8 +102,10 @@ Semantics:
 |---|---|
 | Arrow keys / WASD | Turn (starts game from MENU) |
 | Space or P | Pause / resume |
+| Esc | Pause while PLAYING; quit from MENU / GAME_OVER |
+| ↑ / ↓ or ← / → while PAUSED | Music volume ±5 % (instant) |
 | R | Restart round from GAME_OVER |
-| Esc or window close | Quit |
+| Window close | Quit |
 
 ## 7. Visual direction (`theme.py` / `particles.py` / `renderer.py`)
 
@@ -117,11 +122,26 @@ Semantics:
   PAUSED — dim screen + "PAUSED".
 - Juice: particle burst on eat (10–16 particles, ~0.4 s, fading); keep 60 FPS.
 
-## 8. Build contract
+## 8. Music (`music.py` + `assets/music/`)
+
+- Tracks are **user-supplied**: drop any `.mp3` / `.ogg` / `.wav` into
+  `assets/music/` (gitignored — copyrighted audio is never committed; the
+  first file in sorted order wins). `build.py` bundles the folder into the
+  exe with `--add-data` when non-empty; frozen builds resolve it via
+  `sys._MEIPASS`.
+- Loop: fade in on start → play → fade out over the last ~2 s → ~1.5 s of
+  silence → replay from the top with fade in → forever.
+- Volume: 0–100 %, default 70 %; the PAUSED screen shows the bar and
+  ↑ / ↓ (or ← / →) adjust ±5 % with instant audio feedback.
+- **Best-effort**: no track, no audio device or any mixer error must never
+  crash or stall the game — it runs silent (`MusicPlayer.available` False).
+
+## 9. Build contract
 
 - `build.py`: run from repo root with the repo venv; invoke PyInstaller with
   `--noconfirm --onefile --windowed --name NeonSnake --icon assets/icon.ico run_game.py`
-  (icon flag only if the icon exists). On success print the absolute path of
+  (icon flag only if the icon exists; plus `--add-data assets/music;assets/music`
+  when that folder is non-empty). On success print the absolute path of
   `dist/NeonSnake.exe`; exit non-zero on failure.
 - `scripts/run_tests.py`: sets headless env vars, runs `python -m pytest tests -q`,
   propagates the exit code.
@@ -131,7 +151,7 @@ Semantics:
   overall result. NOTE: a `--windowed` exe prints nothing (no console) — success = exit
   code 0 (see §Pitfalls).
 
-## 9. Pitfalls (verified on this machine — do not rediscover)
+## 10. Pitfalls (verified on this machine — do not rediscover)
 
 - `--windowed` PyInstaller exes have NO console: `sys.stdout` may be `None`. Guard every
   print (helper `safe_print`) so smoke mode can't crash on print; rely on exit codes.
@@ -141,7 +161,7 @@ Semantics:
 - pygame-ce provides the `pygame` module (import pygame, not pygame_ce).
 - First PyInstaller build takes 1–3 minutes; run it foreground with a generous timeout.
 
-## 10. Acceptance criteria (what QA gates against)
+## 11. Acceptance criteria (what QA gates against)
 
 **Gate 1 — source (G1):**
 1. `scripts/run_tests.py` exits 0; suite has ≥12 meaningful assertions covering: initial
@@ -151,14 +171,17 @@ Semantics:
 2. `core.py` contains no pygame import (grep-verified).
 3. `python -m neon_snake --smoke-test 500 --seed 42` exits 0 and prints a `SMOKE OK` line.
 4. Public API documented (docstrings), no dead code/unused imports, code readable.
-5. Git hygiene: prefixed commits; `.venv/`, `dist/`, `build/` not committed.
+5. Git hygiene: prefixed commits; `.venv/`, `dist/`, `build/` not committed;
+   `assets/music/` never committed.
+6. Music is best-effort: missing track / audio device → silent game, no crash
+   (covered by `tests/test_music.py`).
 
 **Gate 2 — exe (G2):**
-6. `dist/NeonSnake.exe` exists and is > 1 MB.
-7. `scripts/smoke_check.py --exe dist/NeonSnake.exe --frames 200 --seed 7` exits 0.
-8. README instructions verified by actually running the commands (run-from-source and
+7. `dist/NeonSnake.exe` exists and is > 1 MB.
+8. `scripts/smoke_check.py --exe dist/NeonSnake.exe --frames 200 --seed 7` exits 0.
+9. README instructions verified by actually running the commands (run-from-source and
    build steps).
-9. QA final sign-off (build-phase handoffs were retired 2026-12-20; sign-offs now live in commit messages / git history).
+10. QA final sign-off (build-phase handoffs were retired 2026-12-20; sign-offs now live in commit messages / git history).
 
-**Non-goals:** no sound requirements, no file-persisted high scores, no network, no
-mobile targets, no installer (bare exe only).
+**Non-goals:** no sound effects (background music only, §8), no file-persisted
+high scores, no network, no mobile targets, no installer (bare exe only).

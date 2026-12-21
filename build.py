@@ -82,6 +82,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"note: icon not found at {ICON} — building without a custom icon")
 
+    # Bundle user-supplied music when present (assets/music is gitignored).
+    music_dir = ROOT / "assets" / "music"
+    if music_dir.is_dir() and any(music_dir.iterdir()):
+        sep = ";" if os.name == "nt" else ":"
+        cmd += ["--add-data", f"{music_dir}{sep}assets/music"]
+
     if args.dry_run:
         print("dry run — PyInstaller command (NOT executed):")
         print(f"  cwd: {ROOT}")

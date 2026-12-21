@@ -10,12 +10,24 @@ all at a smooth 60 FPS in a single desktop window.
 |---|---|
 | Arrow keys / WASD | Turn (starts the game from the menu) |
 | Space or P | Pause / resume |
+| Esc | Pause while playing · quit from the menu / game-over screen |
+| ↑ / ↓ (or ← / →) while paused | Music volume, ±5 % per press |
 | R | Restart the round after game over |
-| Esc or window close | Quit |
+| Window close | Quit |
 
 Rules: walls and the snake's own body are deadly (no wrap-around). Each food
 eaten grows the snake by one segment, adds 10 points, and slightly speeds the
 game up. The best score is kept for the session.
+
+## Music
+
+The game plays background music from `assets/music/` — drop in any `.mp3`,
+`.ogg` or `.wav` file (the folder is gitignored, so bring your own tracks).
+Songs fade in on launch, fade out near the end, pause for a couple of
+seconds, then start again from the top and loop forever. While paused
+(Esc), ↑ / ↓ adjusts the volume with instant feedback; the pause screen
+shows the current level. No track in the folder? The game simply runs in
+silence.
 
 ## Run from source
 
@@ -77,6 +89,7 @@ neon-snake/
 │   ├── smoke.py         # headless smoke-test engine (no pygame)
 │   ├── theme.py         # palette + pixel-layout geometry (no pygame)
 │   ├── particles.py     # eat-burst particle system
+│   ├── music.py         # background music: discovery, fade loop, volume
 │   ├── renderer.py      # all pygame drawing
 │   └── main.py          # game loop, input, states, CLI
 ├── tests/               # pytest suite (headless)
@@ -85,7 +98,8 @@ neon-snake/
 │   ├── run_tests.py     # headless test runner
 │   ├── smoke_check.py   # headless smoke check for source and/or exe
 │   └── make_icon.py     # regenerates assets/icon.ico
-└── assets/icon.ico      # application icon
+├── assets/icon.ico      # application icon
+└── assets/music/        # your tracks here (gitignored, optional)
 ```
 
 ## Troubleshooting
@@ -104,3 +118,6 @@ neon-snake/
 - **A built exe seems to do nothing in a terminal** — the windowed build has
   no console; launch it by double-clicking, and judge automated runs by exit
   code (`scripts/smoke_check.py` does exactly that).
+- **No music in the game** — drop an audio file (`.mp3` / `.ogg` / `.wav`)
+  into `assets/music/` and relaunch. The folder is not part of the repo, so a
+  fresh clone starts in silence by design.

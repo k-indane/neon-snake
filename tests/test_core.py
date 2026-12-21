@@ -1,4 +1,4 @@
-"""Headless pytest suite for the pure game logic (SPEC.md §10, G1-1).
+"""Headless pytest suite for the pure game logic (SPEC.md §11, G1-1).
 
 Covers: initial state, movement, 180° reversal rejection, wall death,
 self-collision death, eat growth/score, food placement, seed
