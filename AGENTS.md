@@ -61,21 +61,29 @@ This repo is deliberately small. Every change must reduce or justify clutter:
   crash. `assets/music/` is gitignored — copyrighted audio never enters the
   repo; `build.py` bundles it into the exe only when present.
 
-## Workflow: develop → QA subagent → commit (mandatory)
+## Workflow: pstack playbook, verify, commit
 
-1. **Main agent** plans and implements. Keep diffs small and scoped; run the
-   commands above before handing off.
-2. **Activate QA**: hand the changeset to a QA subagent (Hermes:
-   `delegate_task`) — what changed, why, and the commands to verify. QA
-   verifies *independently*: re-runs tests/smoke/build itself, reviews the
-   diff for scope creep and invariant violations, checks every claim
-   against reality. QA never trusts the handoff summary and never edits
-   code; it reports back **PASS/FAIL with severity-tagged findings**.
-3. **Main agent** acts on the report: on PASS, commit; on FAIL, fix and
-   re-run QA. No change reaches `main` without a QA PASS.
-4. Commit: small scoped messages on branch `main` — what + why + evidence,
-   e.g. `feat: wall-wrap mode (SPEC §3 updated); qa: PASS (23 tests, smoke
-   identical)`. Never commit `.venv/`, `build/`, `dist/` (gitignored).
+Route every task through the pstack skill set. Skills live under
+`$HERMES_HOME/skills/pstack/`; the adapter for this machine is
+`$HERMES_HOME/rules/pstack-hermes.md`.
+
+1. **Route.** Match the task to a playbook under
+   `skills/pstack/poteto-mode/playbooks/` (feature, bug-fix, refactoring,
+   investigation, prototype, and others). Follow its steps and read a
+   principle leaf before applying it.
+2. **Implement.** Keep diffs small and scoped. When a playbook calls for
+   fan-out, use `delegate_task`: subagents inherit the parent model, run
+   at most 3 at a time, and each brief carries the goal plus every fact
+   the child needs.
+3. **Verify.** Run the commands above before committing. Prove behavior
+   on the real artifact: tests green, smoke output correct, exe check
+   passing. "It compiles" is not a pass.
+4. **Commit.** Small scoped messages on branch `main`: what, why, and
+   evidence, e.g. `feat: wall-wrap mode (SPEC §3 updated); 23 tests
+   green, smoke byte-identical`. Never commit `.venv/`, `build/`,
+   `dist/` (gitignored).
+
+Prose in docs, commit messages, and replies follows the `unslop` skill.
 
 ## Environment pitfalls (Windows)
 
@@ -99,5 +107,5 @@ This repo is deliberately small. Every change must reduce or justify clutter:
 
 The build-phase multi-agent protocol (`PLAN.md`, `handoffs/`) was retired
 during the 2026-12 simplification pass; recover it from git history
-(`git log --all -- PLAN.md`). The QA-gate concept survives above,
-simplified to a per-changeset subagent review.
+(`git log --all -- PLAN.md`). The per-changeset QA-subagent gate was
+retired on 2026-12-21; the pstack workflow above replaces it.

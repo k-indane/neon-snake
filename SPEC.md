@@ -1,7 +1,8 @@
 # Neon Snake — SPEC (frozen contract v1)
 
-Authoritative technical contract for all agents. Change process: main agent
-proposes → QA subagent reviews (see `AGENTS.md`) → commit.
+Authoritative technical contract for all agents. Change process: route
+through a pstack playbook (see `AGENTS.md`), verify against the gates
+below, then commit.
 
 ## 1. Product
 
@@ -13,7 +14,7 @@ tick-based; rendering targets 60 FPS.
 
 ```
 neon-snake/                  repo root (git branch main)
-├── AGENTS.md                agent entry point: workflow, invariants, QA gate
+├── AGENTS.md                agent entry point: workflow, invariants, pstack routing
 ├── SPEC.md                  this file
 ├── .gitignore
 ├── run_game.py              top-level entry: from neon_snake.main import main; main()
@@ -82,7 +83,7 @@ Semantics:
   `seed=None` ⇒ non-deterministic.
 - Death (wall/self) sets `state = GAME_OVER` and updates `best`.
 
-## 5. CLI contract (`main.py`, engine in `smoke.py`) — QA verifies these exactly
+## 5. CLI contract (`main.py`, engine in `smoke.py`) — verify these exactly
 
 - `python -m neon_snake` → windowed game (run from repo root).
 - `--smoke-test N`: run N logic ticks headless. **Set `SDL_VIDEODRIVER=dummy` and
@@ -171,7 +172,7 @@ Semantics:
 - pygame-ce provides the `pygame` module (import pygame, not pygame_ce).
 - First PyInstaller build takes 1–3 minutes; run it foreground with a generous timeout.
 
-## 11. Acceptance criteria (what QA gates against)
+## 11. Acceptance criteria (what the verify step checks against)
 
 **Gate 1 — source (G1):**
 1. `scripts/run_tests.py` exits 0; suite has ≥12 meaningful assertions covering: initial
@@ -191,7 +192,7 @@ Semantics:
 8. `scripts/smoke_check.py --exe dist/NeonSnake.exe --frames 200 --seed 7` exits 0.
 9. README instructions verified by actually running the commands (run-from-source and
    build steps).
-10. QA final sign-off (build-phase handoffs were retired 2026-12-20; sign-offs now live in commit messages / git history).
+10. Verification evidence in the commit message (test counts, smoke output, exe checks). Build-phase handoffs were retired 2026-12-20; sign-offs live in commit messages / git history.
 
 **Non-goals:** no committed audio assets (SFX are synthesized, §8; music is
 user-supplied), no file-persisted high scores, no network, no mobile targets,
