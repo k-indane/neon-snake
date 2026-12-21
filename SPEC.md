@@ -12,24 +12,30 @@ tick-based; rendering targets 60 FPS.
 
 ```
 neon-snake/                  repo root (git branch main)
-├── PLAN.md                  [orch] orchestration plan
-├── SPEC.md                  [orch] this file
-├── .gitignore               [orch]
-├── run_game.py              [dev2] top-level entry: from neon_snake.main import main; main()
-├── build.py                 [dev2] PyInstaller one-file build → dist/NeonSnake.exe
-├── requirements.txt         [dev2] deps: pygame-ce>=2.5.8, pyinstaller>=6.22, pytest>=9
-├── scripts/run_tests.py     [dev2] headless pytest runner (propagates exit code)
-├── scripts/smoke_check.py   [dev2] headless smoke runner for source and/or built exe
-├── assets/icon.ico          [dev2] app icon (generated; OPTIONAL but preferred)
-├── README.md                [dev2] user-facing docs
-├── neon_snake/              [dev1] game package
+├── PLAN.md                  orchestration plan (build phase complete; history in git)
+├── SPEC.md                  this file
+├── .gitignore
+├── run_game.py              top-level entry: from neon_snake.main import main; main()
+├── build.py                 PyInstaller one-file build → dist/NeonSnake.exe
+├── requirements.txt         deps: pygame-ce>=2.5.8, pyinstaller>=6.22, pytest>=9
+├── README.md                user-facing docs
+├── assets/icon.ico          app icon (generated; OPTIONAL but preferred)
+├── neon_snake/              game package
 │   ├── __init__.py
 │   ├── __main__.py          # enables: python -m neon_snake
 │   ├── core.py              # PURE logic — must NOT import pygame
+│   ├── smoke.py             # headless smoke-test engine — must NOT import pygame
+│   ├── theme.py             # palette + Layout geometry (pure, no pygame)
+│   ├── particles.py         # eat-burst particle system
 │   ├── renderer.py          # all pygame drawing lives here
 │   └── main.py              # loop, input, states, CLI arg parsing
-├── tests/test_core.py       [dev1] pytest suite (pure-logic, headless)
-└── handoffs/                [all] inter-agent messages (format in PLAN.md §4)
+├── tests/                   pytest suite (headless): test_core.py,
+│   │                        # test_windowed_presentation.py
+└── scripts/
+    ├── venv_util.py         # shared repo-venv resolution (build.py + scripts)
+    ├── run_tests.py         # headless pytest runner (propagates exit code)
+    ├── smoke_check.py       # headless smoke runner for source and/or built exe
+    └── make_icon.py         # regenerates assets/icon.ico
 ```
 
 ## 3. Game rules
@@ -71,7 +77,7 @@ Semantics:
   `seed=None` ⇒ non-deterministic.
 - Death (wall/self) sets `state = GAME_OVER` and updates `best`.
 
-## 5. CLI contract (`main.py`) — QA verifies these exactly
+## 5. CLI contract (`main.py`, engine in `smoke.py`) — QA verifies these exactly
 
 - `python -m neon_snake` → windowed game (run from repo root).
 - `--smoke-test N`: run N logic ticks headless. **Set `SDL_VIDEODRIVER=dummy` and
@@ -95,7 +101,10 @@ Semantics:
 | R | Restart round from GAME_OVER |
 | Esc or window close | Quit |
 
-## 7. Visual direction (`renderer.py`)
+## 7. Visual direction (`theme.py` / `particles.py` / `renderer.py`)
+
+- Constants and pixel geometry live in `theme.py` (palette, `Layout`, one
+  `px()` scaling rule); the eat-burst system lives in `particles.py`.
 
 - Background: deep navy (`#0b1220`) with a subtle grid (white at ~4% alpha).
 - Snake: neon green — body `#39ff88`, head lighter `#7dffb0`, rounded segments (~2px
@@ -148,7 +157,7 @@ Semantics:
 7. `scripts/smoke_check.py --exe dist/NeonSnake.exe --frames 200 --seed 7` exits 0.
 8. README instructions verified by actually running the commands (run-from-source and
    build steps).
-9. QA final sign-off written to `handoffs/qa_gate2.md`.
+9. QA final sign-off (build-phase handoffs were retired 2026-12-20; sign-offs now live in commit messages / git history).
 
 **Non-goals:** no sound requirements, no file-persisted high scores, no network, no
 mobile targets, no installer (bare exe only).

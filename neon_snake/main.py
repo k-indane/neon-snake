@@ -82,7 +82,8 @@ def _key_direction(key: int, pygame) -> Direction | None:
 def run_windowed(seed: int | None, fps: int) -> int:
     """Run the interactive windowed game; return 0 when the player quits."""
     import pygame  # lazy: keeps --smoke-test free of any pygame import
-    from .renderer import Renderer, window_size
+    from .renderer import Renderer
+    from .theme import window_size
 
     game = Game(seed=seed)
     pygame.init()

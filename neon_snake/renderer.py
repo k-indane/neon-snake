@@ -36,10 +36,9 @@ from .theme import (
     TEXT_COLOR,
     TITLE_SHADOW,
     VEIL,
-    window_size,
 )
 
-__all__ = ["Renderer", "window_size"]
+__all__ = ["Renderer"]
 
 
 class Renderer:

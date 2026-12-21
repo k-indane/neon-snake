@@ -74,10 +74,14 @@ neon-snake/
 ├── requirements.txt     # dependencies
 ├── neon_snake/          # game package
 │   ├── core.py          # pure game logic (no rendering)
+│   ├── smoke.py         # headless smoke-test engine (no pygame)
+│   ├── theme.py         # palette + pixel-layout geometry (no pygame)
+│   ├── particles.py     # eat-burst particle system
 │   ├── renderer.py      # all pygame drawing
 │   └── main.py          # game loop, input, states, CLI
 ├── tests/               # pytest suite (headless)
 ├── scripts/
+│   ├── venv_util.py     # shared repo-venv resolution helper
 │   ├── run_tests.py     # headless test runner
 │   ├── smoke_check.py   # headless smoke check for source and/or exe
 │   └── make_icon.py     # regenerates assets/icon.ico
