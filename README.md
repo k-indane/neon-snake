@@ -1,8 +1,8 @@
 # Neon Snake
 
-A fast, polished take on the classic snake game: steer a glowing neon snake
-across a dark grid, eat pulsing food orbs to grow, and chase a high score —
-all at a smooth 60 FPS in a single desktop window.
+A fast, polished take on the classic snake game: steer a neon snake down a
+rain-slicked cyberpunk street, devour glowing energy canisters to grow, and
+chase a high score — all at a smooth 60 FPS in a single desktop window.
 
 ## Controls
 
@@ -97,6 +97,7 @@ neon-snake/
 │   ├── particles.py     # eat-burst particle system
 │   ├── music.py         # background music: discovery, fade loop, volume
 │   ├── sfx.py           # synthesized sound effects (eat / death / start)
+│   ├── scene.py         # cyberpunk scene: static layers + draw passes
 │   ├── renderer.py      # all pygame drawing
 │   └── main.py          # game loop, input, states, CLI
 ├── tests/               # pytest suite (headless)

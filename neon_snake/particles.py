@@ -1,6 +1,6 @@
 """Eat-burst particle system for Neon Snake (SPEC.md §7 "juice").
 
-A radial ring of food-coloured sparks emitted whenever the snake eats.
+A radial ring of canister-pink sparks emitted whenever the snake eats.
 Tuning constants are baselines at a ``BASE_CELL`` (48 px) cell and scale
 with the factor passed to :class:`ParticleSystem`.
 
@@ -25,12 +25,13 @@ PARTICLE_RADIUS_RANGE = (2.5, 4.5)  # baseline px
 PARTICLE_SPEED_RANGE = (95.0, 155.0)  # baseline px/s
 PARTICLE_ANGLE_JITTER = 0.12  # radians of randomness around even spacing
 
-# Food-coloured burst palette with a white-hot core (Gate 1 fix V3).
+# Canister-pink burst palette (SPEC §7; NEON_PINK anchor in theme.py)
+# with a white-hot core (Gate 1 fix V3 core treatment kept).
 BURST_COLORS = (
-    (0xFF, 0x4D, 0x6D),  # food magenta-red
-    (0xFF, 0x7A, 0x92),  # light pink
-    (0xFF, 0x2D, 0x55),  # hot red
-    (0xFF, 0xD6, 0xE0),  # pale pink
+    (0xFF, 0x2E, 0x88),  # canister neon pink
+    (0xFF, 0x6F, 0xB0),  # light pink
+    (0xE6, 0x1F, 0x70),  # deep magenta-pink
+    (0xFF, 0xC2, 0xDD),  # pale pink
 )
 BURST_CORE = (0xFF, 0xF2, 0xF5)  # white-hot center dot
 
@@ -72,7 +73,7 @@ class ParticleSystem:
         return tuple(self._particles)
 
     def spawn(self, cx: int, cy: int) -> None:
-        """Emit 10–16 food-coloured sparks as an evenly spaced radial ring.
+        """Emit 10–16 canister-pink sparks as an evenly spaced radial ring.
 
         Angles are evenly distributed around a random base angle (with a
         small jitter) and speeds are near-uniform, so the burst reads as

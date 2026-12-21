@@ -55,16 +55,11 @@ PINK_GLASS = (0x7E, 0x17, 0x43)      # canister glass around the pink core
 
 # -- semantic aliases used by the renderer / overlays ---------------------------
 BG_COLOR = SHADOW_TEAL               # window base under the scene layers
-SNAKE_BODY = NEON_GREEN              # interim until the entity art unit lands
-SNAKE_HEAD = (0x7E, 0xFF, 0x9E)      # lighter green-cyan head tint
-EYE_COLOR = SHADOW_TEAL
-FOOD_COLOR = NEON_PINK
-FOOD_SPARK = (0xFF, 0xC2, 0xDC)
+SNAKE_BODY = NEON_GREEN              # menu key glyphs + volume-bar fill
+FOOD_COLOR = NEON_PINK               # GAME OVER title
 HUD_LINE = STEEL_EDGE                # pause volume-bar frame
 TEXT_COLOR = HUD_WHITE
 DIM_TEXT = (0x9F, 0xB4, 0xC8)
-TITLE_SHADOW = (0x0F, 0x3A, 0x24)
-GAME_OVER_SHADOW = (0x3A, 0x0F, 0x1C)
 VEIL = (2, 4, 10, 185)  # near-black translucent dim layer behind overlays
 
 

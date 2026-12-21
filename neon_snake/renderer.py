@@ -6,7 +6,7 @@ and its dynamic draw passes from :mod:`neon_snake.scene`, the eat-burst
 from :mod:`neon_snake.particles`, and every scaled style value is
 computed once in ``__init__`` via ``Layout.px``. Each frame it reads a
 :class:`~neon_snake.core.Game` and composites the scene layers, the
-entities, the HUD and the state overlays in SPEC §6 layer order:
+entities, the HUD and the state overlays in SPEC §7 layer order:
 
 1. cached static background (city flanks, wet-asphalt arena, curbs)
 2. dynamic puddle / neon glow layer

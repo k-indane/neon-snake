@@ -1498,7 +1498,7 @@ class Scene:
 
 
 # --------------------------------------------------------------------------
-# Per-frame draw passes (called by the renderer in SPEC §6 layer order).
+# Per-frame draw passes (called by the renderer in SPEC §7 layer order).
 # --------------------------------------------------------------------------
 def _level(t):
     """Map 0..1 phase to a 0..2 sprite level index."""

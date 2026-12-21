@@ -111,20 +111,62 @@ Semantics:
 | R | Restart round from GAME_OVER |
 | Window close | Quit |
 
-## 7. Visual direction (`theme.py` / `particles.py` / `renderer.py`)
+## 7. Visual direction (`theme.py` / `scene.py` / `particles.py` / `renderer.py`)
 
 - Constants and pixel geometry live in `theme.py` (palette, `Layout`, one
-  `px()` scaling rule); the eat-burst system lives in `particles.py`.
+  `px()` scaling rule); the Cyberpunk Street scene lives in `scene.py`
+  (pre-rendered static layers + per-frame draw passes); the eat-burst
+  system lives in `particles.py`.
 
-- Background: deep navy (`#0b1220`) with a subtle grid (white at ~4% alpha).
-- Snake: neon green — body `#39ff88`, head lighter `#7dffb0`, rounded segments (~2px
-  inset), two eyes on the head; soft glow (translucent circle) behind head.
-- Food: pulsing magenta/red orb (`#ff4d6d`) with glow halo; scale pulses via sin(t).
-- HUD: top bar, score left / best right, monospace font (`consolas` via SysFont, ~20px).
-- Overlays: MENU — big "NEON SNAKE" title + "Press an arrow key to start" + controls;
-  GAME_OVER — "GAME OVER", score, best, "Press R to restart · Esc to quit";
-  PAUSED — dim screen + "PAUSED" + music-volume panel (§8).
-- Juice: particle burst on eat (10–16 particles, ~0.4 s, fading); keep 60 FPS.
+- Scene — a night-city street, baked once at init into named layers and
+  composited per frame in this order:
+  1. static scene: city flanks (corrugated roofs, HVAC, cantilevered
+     blade signs with mount brackets, noodle stall with cafe tables,
+     vehicles, vending, crates, cones, dumpster) + wet-asphalt arena
+     (grid seams, cracks, manholes, grates, puddles, hazard-stripe
+     border, concrete curbs);
+  2. dynamic glow: puddle neon shimmer, sign shimmer/flicker, beacon
+     blinks;
+  3. entities: glow pooling, headlight cones, canister, snake, eat
+     particles;
+  4. atmosphere: steam wisps, foreground corner cables, rain;
+  5. gantry HUD: steel blit, CCTV LED blinks, neon SCORE/BEST text,
+     then state overlays.
+  Scene decoration randomness is sealed under a private
+  `random.Random(seed)`; the global `random` module is untouched by the
+  scene.
+
+- Palette anchors (`theme.py`): asphalt `#12171B`/`#1D2429`, night
+  shadow `#0D1B21`, steel `#2B3036`, neon green `#39FF6A`, electric
+  cyan `#00E5FF`, hot pink `#FF2E88`, amber `#FF9E2C`, hazard yellow
+  `#D9A726`, beacon red `#FF2A2A`, HUD white `#F4F8FF`.
+
+- HUD: SCORE/BEST render as neon-tube text — three bloom levels cached
+  per (text, color), picked per frame by a closed-form flicker phase;
+  the glow composites additively so no dark box shows on the steel.
+  Monospace font (`consolas` via SysFont).
+
+- Snake: articulated industrial conduit — weathered riveted collars
+  around glowing plasma tubes with ribbed cages, ribbed bellows sleeves
+  with a plasma spine at the links, armored head with red side markers
+  and dual headlights casting additive cones, tapered tail cap;
+  diffused glow pools on the pavement beneath the segments.
+
+- Food: hot-pink energy canister with metallic end caps, pulse and a
+  specular pool on the asphalt.
+
+- Atmosphere (pure functions of elapsed time): diagonal rain, steam
+  wisps at the bottom corners, antenna/CCTV beacon blinks, sign
+  shimmer/flicker, puddle neon smears.
+
+- Overlays: MENU — neon-tube "NEON SNAKE" title + "Press an arrow key
+  to start" + controls; GAME_OVER — neon "GAME OVER", score, best,
+  "Press R to restart · Esc to quit"; PAUSED — dim screen + neon
+  "PAUSED" + music-volume panel (§8). Titles composite in two
+  additive bloom passes so pink/white read as tubes on the veiled field.
+
+- Juice: particle burst on eat (10–16 canister-pink sparks, ~0.4 s,
+  fading, white-hot cores); keep 60 FPS.
 
 ## 8. Audio — music & sound effects (`music.py`, `sfx.py`, `assets/music/`)
 
