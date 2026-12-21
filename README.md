@@ -19,7 +19,7 @@ Rules: walls and the snake's own body are deadly (no wrap-around). Each food
 eaten grows the snake by one segment, adds 10 points, and slightly speeds the
 game up. The best score is kept for the session.
 
-## Music
+## Music & sound effects
 
 The game plays background music from `assets/music/` — drop in any `.mp3`,
 `.ogg` or `.wav` file (the folder is gitignored, so bring your own tracks).
@@ -28,6 +28,12 @@ seconds, then start again from the top and loop forever. While paused
 (Esc), ↑ / ↓ adjusts the volume with instant feedback; the pause screen
 shows the current level. No track in the folder? The game simply runs in
 silence.
+
+Sound effects need no files at all — they're synthesized on the fly in
+`neon_snake/sfx.py`: a bubbly rising blip when you eat (with a few pitch
+variants so rapid pickups don't sound robotic), a deflating-balloon warble
+when you die, and a rising bubble arpeggio when a run starts. Like the
+music, they're best-effort: no audio device just means silence.
 
 ## Run from source
 
@@ -90,6 +96,7 @@ neon-snake/
 │   ├── theme.py         # palette + pixel-layout geometry (no pygame)
 │   ├── particles.py     # eat-burst particle system
 │   ├── music.py         # background music: discovery, fade loop, volume
+│   ├── sfx.py           # synthesized sound effects (eat / death / start)
 │   ├── renderer.py      # all pygame drawing
 │   └── main.py          # game loop, input, states, CLI
 ├── tests/               # pytest suite (headless)
@@ -120,4 +127,5 @@ neon-snake/
   code (`scripts/smoke_check.py` does exactly that).
 - **No music in the game** — drop an audio file (`.mp3` / `.ogg` / `.wav`)
   into `assets/music/` and relaunch. The folder is not part of the repo, so a
-  fresh clone starts in silence by design.
+  fresh clone starts in silence by design. Sound effects never need files —
+  if *those* are missing too, check the system audio output device.

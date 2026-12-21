@@ -30,10 +30,11 @@ neon-snake/                  repo root (git branch main)
 │   ├── theme.py             # palette + Layout geometry (pure, no pygame)
 │   ├── particles.py         # eat-burst particle system
 │   ├── music.py             # background music: discovery, fade loop, volume
+│   ├── sfx.py               # synthesized sound effects (eat / death / start)
 │   ├── renderer.py          # all pygame drawing lives here
 │   └── main.py              # loop, input, states, CLI arg parsing
 ├── tests/                   pytest suite (headless): test_core.py,
-│   │                        # test_theme.py, test_music.py,
+│   │                        # test_theme.py, test_music.py, test_sfx.py,
 │   │                        # test_windowed_presentation.py
 └── scripts/
     ├── venv_util.py         # shared repo-venv resolution (build.py + scripts)
@@ -119,10 +120,10 @@ Semantics:
 - HUD: top bar, score left / best right, monospace font (`consolas` via SysFont, ~20px).
 - Overlays: MENU — big "NEON SNAKE" title + "Press an arrow key to start" + controls;
   GAME_OVER — "GAME OVER", score, best, "Press R to restart · Esc to quit";
-  PAUSED — dim screen + "PAUSED".
+  PAUSED — dim screen + "PAUSED" + music-volume panel (§8).
 - Juice: particle burst on eat (10–16 particles, ~0.4 s, fading); keep 60 FPS.
 
-## 8. Music (`music.py` + `assets/music/`)
+## 8. Audio — music & sound effects (`music.py`, `sfx.py`, `assets/music/`)
 
 - Tracks are **user-supplied**: drop any `.mp3` / `.ogg` / `.wav` into
   `assets/music/` (gitignored — copyrighted audio is never committed; the
@@ -133,8 +134,17 @@ Semantics:
   silence → replay from the top with fade in → forever.
 - Volume: 0–100 %, default 70 %; the PAUSED screen shows the bar and
   ↑ / ↓ (or ← / →) adjust ±5 % with instant audio feedback.
+- **Sound effects** (`sfx.py`) are **synthesized in code** — no audio
+  assets, nothing to download: sine-sweep "bubbly" blips rendered to
+  in-memory 16-bit mono WAV at 22 050 Hz. Eat: rising blip, four pitch
+  variants picked at random so rapid pickups don't sound machine-gunned.
+  Death: descending warble over a low thud (deflating balloon). Start:
+  rising four-note arpeggio (C5-E5-G5-C6), played on MENU start and on
+  R-restart. Cues fire from the game loop: score increase → eat,
+  PLAYING→GAME_OVER transition → death, run start → start.
 - **Best-effort**: no track, no audio device or any mixer error must never
-  crash or stall the game — it runs silent (`MusicPlayer.available` False).
+  crash or stall the game — it runs silent (`MusicPlayer.available` /
+  `SfxPlayer.available` False).
 
 ## 9. Build contract
 
@@ -173,8 +183,8 @@ Semantics:
 4. Public API documented (docstrings), no dead code/unused imports, code readable.
 5. Git hygiene: prefixed commits; `.venv/`, `dist/`, `build/` not committed;
    `assets/music/` never committed.
-6. Music is best-effort: missing track / audio device → silent game, no crash
-   (covered by `tests/test_music.py`).
+6. Music and SFX are best-effort: missing track / audio device → silent
+   game, no crash (covered by `tests/test_music.py`, `tests/test_sfx.py`).
 
 **Gate 2 — exe (G2):**
 7. `dist/NeonSnake.exe` exists and is > 1 MB.
@@ -183,5 +193,6 @@ Semantics:
    build steps).
 10. QA final sign-off (build-phase handoffs were retired 2026-12-20; sign-offs now live in commit messages / git history).
 
-**Non-goals:** no sound effects (background music only, §8), no file-persisted
-high scores, no network, no mobile targets, no installer (bare exe only).
+**Non-goals:** no committed audio assets (SFX are synthesized, §8; music is
+user-supplied), no file-persisted high scores, no network, no mobile targets,
+no installer (bare exe only).

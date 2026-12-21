@@ -85,6 +85,7 @@ def run_windowed(seed: int | None, fps: int) -> int:
     import pygame  # lazy: keeps --smoke-test free of any pygame import
     from .music import VOLUME_STEP, MusicPlayer, find_track
     from .renderer import Renderer
+    from .sfx import SfxPlayer
     from .theme import window_size
 
     game = Game(seed=seed)
@@ -94,6 +95,8 @@ def run_windowed(seed: int | None, fps: int) -> int:
     renderer = Renderer(screen, game)
     music = MusicPlayer(find_track())
     music.start()  # best-effort: the game runs silently without a track
+    sfx = SfxPlayer()
+    sfx.start()  # best-effort: synthesized effects, silent without a device
     clock = pygame.time.Clock()
     fps = max(1, fps)
     running = True
@@ -121,6 +124,7 @@ def run_windowed(seed: int | None, fps: int) -> int:
                     if game.state is GameState.MENU:
                         game.start()
                         game.turn(direction)
+                        sfx.play_start()  # new run from the menu
                     elif game.state is GameState.PLAYING:
                         game.turn(direction)
                 elif event.key in (pygame.K_SPACE, pygame.K_p):
@@ -128,6 +132,7 @@ def run_windowed(seed: int | None, fps: int) -> int:
                         game.state = GameState.PAUSED
                 elif event.key == pygame.K_r and game.state is GameState.GAME_OVER:
                     game.reset()
+                    sfx.play_start()  # new run after game over
                 elif event.key == pygame.K_ESCAPE:
                     if game.state is GameState.PLAYING:
                         game.state = GameState.PAUSED
@@ -137,8 +142,13 @@ def run_windowed(seed: int | None, fps: int) -> int:
             accumulator += dt
             interval = 1.0 / game.ticks_per_second
             while accumulator >= interval and game.state is GameState.PLAYING:
+                score_before = game.score
                 game.step()
                 accumulator -= interval
+                if game.state is GameState.GAME_OVER:
+                    sfx.play_death()  # wall or self collision ended the round
+                elif game.score > score_before:
+                    sfx.play_eat()  # food picked up this tick
         else:
             accumulator = 0.0
         renderer.draw(
