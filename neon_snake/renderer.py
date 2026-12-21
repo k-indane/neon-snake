@@ -20,6 +20,8 @@ previous score and the particle system).
 
 from __future__ import annotations
 
+import math
+
 import pygame
 
 from . import scene
@@ -57,6 +59,8 @@ class Renderer:
         lay = self._layout
         # Scaled style values, computed once (baselines in theme.py).
         self._hud_gap = lay.px(12, 6)
+        self._neon_pad = 12  # bloom padding baked into cached neon text
+        self._neon_cache = {}  # (text, color, font id) -> 3 (glow, core) variants
         self._title_shadow_off = lay.px(3, 2)
         self._menu_prompt_dy = lay.px(70)
         self._menu_controls_dy = lay.px(40)
@@ -106,6 +110,8 @@ class Renderer:
         self.screen.fill(BG_COLOR)
         # (1) cached static scene: city flanks + wet-asphalt arena & curbs
         scene.draw_static_layers(self.screen, scn, lay)
+        # (2) dynamic puddle / neon glow layer: shimmer, sign flicker, beacons
+        scene.draw_dynamic_light(self.screen, scn, elapsed)
         if game.state is not GameState.MENU:
             # MENU keeps the field clear so overlay text is never obscured.
             # (3) entities: glow pooling, headlight cones, canister, snake
@@ -116,12 +122,15 @@ class Renderer:
             scene.draw_snake(self.screen, scn, elapsed)
         self._particles.update(dt)
         self._particles.draw(self.screen)
-        # (4, static part) foreground corner cables over the flanks
+        # (4) atmosphere: steam wisps, foreground corner cables, rain
+        scene.draw_steam(self.screen, scn, elapsed)
         self.screen.blit(scn.fg_left, (0, lay.off_y))
         self.screen.blit(scn.fg_right, (lay.off_x + lay.board_w, lay.off_y))
-        # (5) steel gantry HUD + live score text
+        scene.draw_rain(self.screen, scn, elapsed, lay)
+        # (5) steel gantry HUD + blinking CCTV LEDs + live score text
         self.screen.blit(scn.gantry, (0, 0))
-        self._draw_hud(game)
+        scene.draw_gantry_leds(self.screen, scn, elapsed)
+        self._draw_hud(game, elapsed)
         self._draw_overlay(game, music_volume)
 
     # -- geometry helpers ------------------------------------------------
@@ -136,30 +145,72 @@ class Renderer:
 
     # -- HUD ------------------------------------------------------------------
 
-    def _draw_hud(self, game: Game) -> None:
-        """Draw SCORE/BEST on the steel gantry band (SPEC §2).
+    def _neon_variants(self, text: str, color: tuple[int, int, int],
+                       font: pygame.font.Font):
+        """Cached (glow, core) neon-tube bloom variants for one string.
 
-        The score changes live, so the text is drawn each frame at the
-        scene-provided anchors: the SCORE block starts at ``hud_score_x``
-        and the BEST block ends at ``hud_best_x``, both clear of the
-        status lights and the centre stencil. Neon-tube bloom treatment
-        lands in the atmosphere unit.
+        Score/best change live, so the three bloom levels are pre-rendered
+        once per (text, color) and picked per frame by a closed-form
+        flicker phase. The glow is an opaque black surface carrying the
+        blurred text bleed, so it composites with BLEND_RGB_ADD (black
+        adds nothing); the core blits over it normally.
+        """
+        key = (text, color, id(font))
+        hit = self._neon_cache.get(key)
+        if hit is not None:
+            return hit
+        if len(self._neon_cache) >= 96:
+            self._neon_cache.clear()
+        core = font.render(text, True, color)
+        w, h = core.get_size()
+        pad = self._neon_pad
+        variants = []
+        for k in (0.5, 0.75, 1.0):
+            dark = tuple(int(c * 0.3 * k) for c in color)
+            src = font.render(text, True, dark)
+            small = pygame.transform.smoothscale(
+                src, (max(1, w // 5), max(1, h // 5)))
+            halo = pygame.transform.smoothscale(small, (w, h))
+            glow = pygame.Surface((w + 2 * pad, h + 2 * pad))
+            glow.fill((0, 0, 0))
+            glow.blit(halo, (pad, pad))
+            variants.append((glow, core))
+        self._neon_cache[key] = variants
+        return variants
+
+    def _draw_hud(self, game: Game, elapsed: float) -> None:
+        """Draw SCORE/BEST as neon-tube text on the steel gantry (SPEC §2).
+
+        The text sits at the scene-provided anchors: the SCORE block starts
+        at ``hud_score_x`` and the BEST block ends at ``hud_best_x``, both
+        clear of the status lights and the centre stencil. A closed-form
+        phase picks one of three cached bloom levels so the tubes shimmer
+        gently like real neon.
         """
         lay = self._layout
         scn = self._scene
-        score_label = self._hud_font.render("SCORE", True, NEON_GREEN)
-        score_value = self._hud_font.render(str(game.score), True, NEON_CYAN)
-        best_label = self._hud_font.render("BEST", True, NEON_PINK)
-        best_value = self._hud_font.render(str(game.best), True, HUD_WHITE)
-        y = (lay.hud_h - score_label.get_height()) // 2
+        lv = max(0, min(2, int((0.5 + 0.5 * math.sin(elapsed * math.tau * 0.9)) * 3)))
+        score_label = self._neon_variants("SCORE", NEON_GREEN, self._hud_font)[lv]
+        score_value = self._neon_variants(str(game.score), NEON_CYAN, self._hud_font)[lv]
+        best_label = self._neon_variants("BEST", NEON_PINK, self._hud_font)[lv]
+        best_value = self._neon_variants(str(game.best), HUD_WHITE, self._hud_font)[lv]
+        y = (lay.hud_h - score_label[1].get_height()) // 2
         gap = self._hud_gap
+        pad = self._neon_pad
+
+        def blit(pair, bx, by):
+            glow, core = pair
+            self.screen.blit(glow, (bx - pad, by - pad),
+                             special_flags=pygame.BLEND_RGB_ADD)
+            self.screen.blit(core, (bx, by))
+
         x = scn.hud_score_x
-        self.screen.blit(score_label, (x, y))
-        self.screen.blit(score_value, (x + score_label.get_width() + gap, y))
-        total = best_label.get_width() + gap + best_value.get_width()
+        blit(score_label, x, y)
+        blit(score_value, x + score_label[1].get_width() + gap, y)
+        total = best_label[1].get_width() + gap + best_value[1].get_width()
         rx = scn.hud_best_x - total
-        self.screen.blit(best_label, (rx, y))
-        self.screen.blit(best_value, (rx + best_label.get_width() + gap, y))
+        blit(best_label, rx, y)
+        blit(best_value, rx + best_label[1].get_width() + gap, y)
 
     # -- eat detection (delegates the burst to ParticleSystem) ----------------
 
