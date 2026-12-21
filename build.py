@@ -28,27 +28,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+
+# Shared venv resolution lives with the other repo tooling in scripts/.
+sys.path.insert(0, str(ROOT / "scripts"))
+from venv_util import find_venv_python  # noqa: E402
+
 APP_NAME = "NeonSnake"
 ENTRY = ROOT / "run_game.py"
 ICON = ROOT / "assets" / "icon.ico"
-
-
-def find_venv_python() -> Path | None:
-    """Return the repo venv interpreter, or None if it cannot be found.
-
-    Prefers ``sys.executable`` when it already is the repo venv python,
-    otherwise the canonical ``.venv`` location, if it exists.
-    """
-    if os.name == "nt":
-        candidate = ROOT / ".venv" / "Scripts" / "python.exe"
-    else:
-        candidate = ROOT / ".venv" / "bin" / "python"
-    try:
-        if Path(sys.executable).resolve() == candidate.resolve():
-            return Path(sys.executable)
-    except OSError:
-        pass
-    return candidate if candidate.exists() else None
 
 
 def main(argv: list[str] | None = None) -> int:

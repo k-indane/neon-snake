@@ -93,13 +93,6 @@ class SmokeError(Exception):
     """Raised when a smoke-test invariant is violated."""
 
 
-def _is_opposite(a: Direction, b: Direction) -> bool:
-    """Return ``True`` when ``a`` reverses ``b`` (180° turn)."""
-    ax, ay = a.value
-    bx, by = b.value
-    return ax == -bx and ay == -by
-
-
 def _autopilot_direction(game: Game, rng: random.Random) -> Direction | None:
     """Pick a safe direction greedily towards the food.
 
@@ -115,7 +108,7 @@ def _autopilot_direction(game: Game, rng: random.Random) -> Direction | None:
     best_dist: int | None = None
     ties: list[Direction] = []
     for d in Direction:
-        if _is_opposite(d, game.direction):
+        if d.is_opposite(game.direction):
             continue
         dx, dy = d.value
         nx, ny = head_x + dx, head_y + dy

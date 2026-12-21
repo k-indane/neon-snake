@@ -32,6 +32,12 @@ class Direction(Enum):
         """The ``(dx, dy)`` grid offset this direction applies per tick."""
         return self.value
 
+    def is_opposite(self, other: "Direction") -> bool:
+        """Return ``True`` when ``other`` is the exact 180° reversal of this."""
+        ax, ay = self.value
+        bx, by = other.value
+        return ax == -bx and ay == -by
+
 
 class GameState(Enum):
     """Lifecycle states of a round."""
@@ -40,13 +46,6 @@ class GameState(Enum):
     PLAYING = auto()
     PAUSED = auto()
     GAME_OVER = auto()
-
-
-def _is_opposite(a: Direction, b: Direction) -> bool:
-    """Return ``True`` when ``a`` is the exact 180° opposite of ``b``."""
-    ax, ay = a.value
-    bx, by = b.value
-    return ax == -bx and ay == -by
 
 
 class Game:
@@ -158,7 +157,7 @@ class Game:
             return
         self.tick_count += 1
         if self.pending_turn is not None:
-            if not _is_opposite(self.pending_turn, self.direction):
+            if not self.pending_turn.is_opposite(self.direction):
                 self.direction = self.pending_turn
             self.pending_turn = None
         head_x, head_y = self.snake[0]
