@@ -31,6 +31,7 @@ This repo is deliberately small. Every change must reduce or justify clutter:
 | `neon_snake/theme.py` | Palette + `Layout` geometry (cell size, offsets, single `px()` scaling rule). Pure. |
 | `neon_snake/particles.py` | Eat-burst particle system. |
 | `neon_snake/music.py` | Background music: track discovery, fade loop, volume. Imported lazily like the renderer. |
+| `neon_snake/scene.py` | Cyberpunk scene: pre-rendered static layers (city flanks, arena, gantry), sprite bank, dynamic draw passes. Imports pygame; no game rules. |
 | `neon_snake/renderer.py` | All pygame drawing. No game rules, no geometry math. |
 | `neon_snake/smoke.py` | Headless smoke engine (autopilot + invariants). **No pygame.** |
 | `neon_snake/main.py` | Game loop, input, CLI. pygame imported lazily inside `run_windowed()` only. |

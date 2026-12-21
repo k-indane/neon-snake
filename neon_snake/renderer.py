@@ -1,12 +1,21 @@
 """All pygame drawing for Neon Snake (SPEC.md §7).
 
 The renderer holds no game rules and no geometry maths: pixel geometry
-comes from :class:`neon_snake.theme.Layout`, the eat-burst from
-:mod:`neon_snake.particles`, and every scaled style value is computed
-once in ``__init__`` via ``Layout.px``. Each frame it reads a
-:class:`~neon_snake.core.Game` and paints the board, HUD and state
-overlays. Its only internal state is cosmetic (fonts, pre-rendered
-grid/glow/veil surfaces, the previous score and the particle system).
+comes from :class:`neon_snake.theme.Layout`, the static cyberpunk scene
+and its dynamic draw passes from :mod:`neon_snake.scene`, the eat-burst
+from :mod:`neon_snake.particles`, and every scaled style value is
+computed once in ``__init__`` via ``Layout.px``. Each frame it reads a
+:class:`~neon_snake.core.Game` and composites the scene layers, the
+entities, the HUD and the state overlays in SPEC §6 layer order:
+
+1. cached static background (city flanks, wet-asphalt arena, curbs)
+2. dynamic puddle / neon glow layer
+3. entities (canister, snake, glow pooling, headlight cones)
+4. atmosphere (steam, corner cables, rain)
+5. top steel gantry HUD
+
+Its only internal state is cosmetic (fonts, the pre-built scene, the
+previous score and the particle system).
 """
 
 from __future__ import annotations
@@ -15,22 +24,23 @@ import math
 
 import pygame
 
+from . import scene
 from .core import Game, GameState
 from .particles import ParticleSystem
 from .theme import (
     BG_COLOR,
-    BOARD_BORDER_RADIUS,
-    BOARD_BORDER_WIDTH,
     DIM_TEXT,
     EYE_COLOR,
     FOOD_COLOR,
     FOOD_SPARK,
     FONT_NAME,
     GAME_OVER_SHADOW,
-    GRID_ALPHA,
-    HUD_BG,
+    HUD_WHITE,
     HUD_LINE,
     Layout,
+    NEON_CYAN,
+    NEON_GREEN,
+    NEON_PINK,
     SNAKE_BODY,
     SNAKE_HEAD,
     TEXT_COLOR,
@@ -45,7 +55,7 @@ class Renderer:
     """Paints a :class:`~neon_snake.core.Game` onto a pygame screen."""
 
     def __init__(self, screen: pygame.Surface, game: Game) -> None:
-        """Build fonts and pre-rendered surfaces for the given screen."""
+        """Build fonts, the static scene and pre-rendered surfaces."""
         self.screen = screen
         sw, sh = screen.get_size()
         self._layout = Layout.for_grid(sw, sh, game.width, game.height)
@@ -54,7 +64,7 @@ class Renderer:
         self._inset = lay.px(2, 2)
         self._seg_radius = lay.px(8, 4)
         self._eye_radius = lay.px(3, 2)
-        self._hud_pad = lay.px(12, 8)
+        self._hud_gap = lay.px(12, 6)
         self._title_shadow_off = lay.px(3, 2)
         self._menu_prompt_dy = lay.px(70)
         self._menu_controls_dy = lay.px(40)
@@ -71,7 +81,8 @@ class Renderer:
         self._pause_hint_dy = lay.px(125, 78)
         self._particles = ParticleSystem(lay.scale)
         self._prev_score = game.score
-        self._grid = self._build_grid()
+        # Static scene: one-time bake of the city flanks, arena, gantry.
+        self._scene = scene.Scene(lay)
         self._head_glow = self._build_head_glow()
         self._veil = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         self._veil.fill(VEIL)
@@ -100,23 +111,22 @@ class Renderer:
         """
         self._detect_eat(game)
         lay = self._layout
+        scn = self._scene
         self.screen.fill(BG_COLOR)
-        self.screen.blit(self._grid, (lay.off_x, lay.off_y))
-        # Subtle frame so the centred board reads as intentional in the
-        # 16:9 window (the side margins are plain background).
-        pygame.draw.rect(
-            self.screen,
-            HUD_LINE,
-            (lay.off_x, lay.off_y, lay.board_w, lay.board_h),
-            BOARD_BORDER_WIDTH,
-            border_radius=BOARD_BORDER_RADIUS,
-        )
+        # (1) cached static scene: city flanks + wet-asphalt arena & curbs
+        scene.draw_static_layers(self.screen, scn, lay)
         if game.state is not GameState.MENU:
             # MENU keeps the field clear so overlay text is never obscured.
+            # Entity draw passes land in the entity unit; interim classic art.
             self._draw_food(game, elapsed)
             self._draw_snake(game)
         self._particles.update(dt)
         self._particles.draw(self.screen)
+        # (4, static part) foreground corner cables over the flanks
+        self.screen.blit(scn.fg_left, (0, lay.off_y))
+        self.screen.blit(scn.fg_right, (lay.off_x + lay.board_w, lay.off_y))
+        # (5) steel gantry HUD + live score text
+        self.screen.blit(scn.gantry, (0, 0))
         self._draw_hud(game)
         self._draw_overlay(game, music_volume)
 
@@ -131,17 +141,6 @@ class Renderer:
         )
 
     # -- static surfaces ---------------------------------------------------
-
-    def _build_grid(self) -> pygame.Surface:
-        """Pre-render the subtle white grid (~4 % alpha)."""
-        lay = self._layout
-        surf = pygame.Surface((lay.board_w, lay.board_h), pygame.SRCALPHA)
-        line = (255, 255, 255, GRID_ALPHA)
-        for gx in range(0, lay.board_w + 1, lay.cell):
-            pygame.draw.line(surf, line, (gx, 0), (gx, lay.board_h))
-        for gy in range(0, lay.board_h + 1, lay.cell):
-            pygame.draw.line(surf, line, (0, gy), (lay.board_w, gy))
-        return surf
 
     def _build_head_glow(self) -> pygame.Surface:
         """Pre-render the soft translucent glow behind the snake head."""
@@ -210,18 +209,29 @@ class Renderer:
     # -- HUD ------------------------------------------------------------------
 
     def _draw_hud(self, game: Game) -> None:
-        """Draw the top bar: score left, best right (monospace)."""
+        """Draw SCORE/BEST on the steel gantry band (SPEC §2).
+
+        The score changes live, so the text is drawn each frame at the
+        scene-provided anchors: the SCORE block starts at ``hud_score_x``
+        and the BEST block ends at ``hud_best_x``, both clear of the
+        status lights and the centre stencil. Neon-tube bloom treatment
+        lands in the atmosphere unit.
+        """
         lay = self._layout
-        width = self.screen.get_width()
-        pygame.draw.rect(self.screen, HUD_BG, (0, 0, width, lay.hud_h))
-        pygame.draw.line(
-            self.screen, HUD_LINE, (0, lay.hud_h - 1), (width - 1, lay.hud_h - 1)
-        )
-        score = self._hud_font.render(f"SCORE {game.score}", True, SNAKE_BODY)
-        best = self._hud_font.render(f"BEST {game.best}", True, TEXT_COLOR)
-        y = (lay.hud_h - score.get_height()) // 2
-        self.screen.blit(score, (self._hud_pad, y))
-        self.screen.blit(best, (width - best.get_width() - self._hud_pad, y))
+        scn = self._scene
+        score_label = self._hud_font.render("SCORE", True, NEON_GREEN)
+        score_value = self._hud_font.render(str(game.score), True, NEON_CYAN)
+        best_label = self._hud_font.render("BEST", True, NEON_PINK)
+        best_value = self._hud_font.render(str(game.best), True, HUD_WHITE)
+        y = (lay.hud_h - score_label.get_height()) // 2
+        gap = self._hud_gap
+        x = scn.hud_score_x
+        self.screen.blit(score_label, (x, y))
+        self.screen.blit(score_value, (x + score_label.get_width() + gap, y))
+        total = best_label.get_width() + gap + best_value.get_width()
+        rx = scn.hud_best_x - total
+        self.screen.blit(best_label, (rx, y))
+        self.screen.blit(best_value, (rx + best_label.get_width() + gap, y))
 
     # -- eat detection (delegates the burst to ParticleSystem) ----------------
 

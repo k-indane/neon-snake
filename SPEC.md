@@ -32,10 +32,12 @@ neon-snake/                  repo root (git branch main)
 │   ├── particles.py         # eat-burst particle system
 │   ├── music.py             # background music: discovery, fade loop, volume
 │   ├── sfx.py               # synthesized sound effects (eat / death / start)
+│   ├── scene.py             # cyberpunk scene: static layers + draw passes
 │   ├── renderer.py          # all pygame drawing lives here
 │   └── main.py              # loop, input, states, CLI arg parsing
 ├── tests/                   pytest suite (headless): test_core.py,
-│   │                        # test_theme.py, test_music.py, test_sfx.py,
+│   │                        # test_theme.py, test_scene.py, test_music.py,
+│   │                        # test_sfx.py, test_renderer.py,
 │   │                        # test_windowed_presentation.py
 └── scripts/
     ├── venv_util.py         # shared repo-venv resolution (build.py + scripts)

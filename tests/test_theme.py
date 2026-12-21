@@ -15,7 +15,18 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 import random
 
 from neon_snake.particles import ParticleSystem
-from neon_snake.theme import Layout, window_size
+from neon_snake.theme import (
+    ASPHALT_DARK,
+    ASPHALT_LIGHT,
+    BEACON_RED,
+    HAZARD_YELLOW,
+    Layout,
+    NEON_CYAN,
+    NEON_GREEN,
+    NEON_PINK,
+    SHADOW_TEAL,
+    window_size,
+)
 
 
 def test_window_size_is_1080p() -> None:
@@ -58,3 +69,15 @@ def test_particle_spawn_is_deterministic_under_seed() -> None:
 
     assert spark_fields(56 / 48) == spark_fields(56 / 48)
     assert spark_fields(56 / 48) != spark_fields(1.0)
+
+
+def test_palette_anchors_match_spec() -> None:
+    """The SPEC §1 anchor hexes are the reskin contract."""
+    assert NEON_GREEN == (0x39, 0xFF, 0x6A)     # acid green: SCORE, snake core
+    assert NEON_CYAN == (0x00, 0xE5, 0xFF)      # electric cyan: score value
+    assert NEON_PINK == (0xFF, 0x2E, 0x88)      # hot pink: BEST, canister
+    assert ASPHALT_DARK == (0x12, 0x17, 0x1B)   # wet asphalt, dark end
+    assert ASPHALT_LIGHT == (0x1D, 0x24, 0x29)  # wet asphalt, light end
+    assert SHADOW_TEAL == (0x0D, 0x1B, 0x21)    # misty teal night shadows
+    assert BEACON_RED == (0xFF, 0x2A, 0x2A)     # brake-light / beacon red
+    assert HAZARD_YELLOW == (0xD9, 0xA7, 0x26)  # hazard yellow
