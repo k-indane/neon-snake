@@ -1,0 +1,102 @@
+"""Visual constants and pixel geometry for Neon Snake (SPEC.md §7).
+
+Pure Python — no pygame import — so the palette and the layout math are
+testable headlessly and reusable by any front-end. :class:`Layout`
+computes every pixel measurement once at startup; the renderer and the
+particle system only read from it.
+
+Scaling rule: all style values are tuned as *baselines* for ``BASE_CELL``
+(48 px) cells; :meth:`Layout.px` maps a baseline to pixels at the
+current cell size. Rescaling the game means touching this module only.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+# -- window --------------------------------------------------------------------
+WINDOW_WIDTH = 1920  # fixed 1080p window (16:9)
+WINDOW_HEIGHT = 1080
+HUD_HEIGHT = 72      # top bar height in pixels
+BASE_CELL = 48       # design-baseline cell size; layout scale = cell / BASE_CELL
+FONT_NAME = "consolas"
+
+# -- palette (SPEC §7) ----------------------------------------------------------
+BG_COLOR = (0x0B, 0x12, 0x20)  # deep navy background
+GRID_ALPHA = 10  # ~4 % white for the subtle grid lines
+SNAKE_BODY = (0x39, 0xFF, 0x88)  # neon green
+SNAKE_HEAD = (0x7D, 0xFF, 0xB0)  # lighter head green
+EYE_COLOR = (0x0B, 0x12, 0x20)
+FOOD_COLOR = (0xFF, 0x4D, 0x6D)  # pulsing magenta/red orb
+FOOD_SPARK = (0xFF, 0xC2, 0xCE)
+HUD_BG = (0x10, 0x1A, 0x2E)
+HUD_LINE = (0x1E, 0x2A, 0x44)  # also the board frame colour
+TEXT_COLOR = (0xE6, 0xF7, 0xFF)
+DIM_TEXT = (0x9F, 0xB4, 0xC8)
+TITLE_SHADOW = (0x0F, 0x3A, 0x24)
+GAME_OVER_SHADOW = (0x3A, 0x0F, 0x1C)
+VEIL = (2, 4, 10, 185)  # near-black translucent dim layer behind overlays
+
+# frame drawn around the centred board
+BOARD_BORDER_WIDTH = 2
+BOARD_BORDER_RADIUS = 6
+
+
+def window_size() -> tuple[int, int]:
+    """Pixel size of the game window: fixed 1920×1080 (1080p)."""
+    return (WINDOW_WIDTH, WINDOW_HEIGHT)
+
+
+@dataclass(frozen=True)
+class Layout:
+    """Pixel geometry for one window + grid combination.
+
+    Attributes:
+        cell: pixel size of one grid cell (square).
+        board_w / board_h: board size in pixels.
+        off_x / off_y: board top-left corner in window pixels (centred
+            under the HUD bar).
+        hud_h: HUD bar height in pixels.
+        scale: ``cell / BASE_CELL`` — the style/juice scaling factor.
+    """
+
+    cell: int
+    board_w: int
+    board_h: int
+    off_x: int
+    off_y: int
+    hud_h: int
+    scale: float
+
+    @classmethod
+    def for_grid(
+        cls,
+        screen_w: int,
+        screen_h: int,
+        grid_w: int,
+        grid_h: int,
+        hud_h: int = HUD_HEIGHT,
+    ) -> "Layout":
+        """Largest square cell that fits the grid; board centred under the HUD."""
+        avail_h = screen_h - hud_h
+        cell = max(8, min(screen_w // grid_w, avail_h // grid_h))
+        board_w = cell * grid_w
+        board_h = cell * grid_h
+        return cls(
+            cell=cell,
+            board_w=board_w,
+            board_h=board_h,
+            off_x=(screen_w - board_w) // 2,
+            off_y=hud_h + (avail_h - board_h) // 2,
+            hud_h=hud_h,
+            scale=cell / BASE_CELL,
+        )
+
+    def px(self, baseline: float, minimum: int = 0) -> int:
+        """Map a design-baseline pixel value to the current cell size.
+
+        Baselines are tuned for ``BASE_CELL`` cells; the result is
+        ``max(minimum, round(baseline * scale))``. This is the single
+        place the scaling rule lives.
+        """
+        return max(minimum, round(baseline * self.scale))
