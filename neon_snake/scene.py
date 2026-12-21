@@ -1425,7 +1425,7 @@ class Scene:
         self.tube_glow_levels = [radial_add(64, (0x2A, 0xE8, 0x9A), falloff=2.2, peak=0.4 * k)
                                  for k in (0.6, 0.8, 1.0)]
         # headlight cones + lamp halos
-        self.cone = cone_add(210, math.radians(9.5), (0xCF, 0xE9, 0xF2), peak=0.42)
+        self.cone = cone_add(256, math.radians(10.0), (0xCF, 0xE9, 0xF2), peak=0.52)
         self.lamp_halo = radial_add(34, (0xDF, 0xF3, 0xFF), falloff=2.0, peak=0.6)
         self.marker_glow = radial_add(22, BEACON_RED, falloff=2.0, peak=0.5)
         # canister pulse levels
@@ -1498,7 +1498,7 @@ class Scene:
 
 
 # --------------------------------------------------------------------------
-# Per-frame draw passes (called by the thin compositor in prototype.py).
+# Per-frame draw passes (called by the renderer in SPEC §6 layer order).
 # --------------------------------------------------------------------------
 def _level(t):
     """Map 0..1 phase to a 0..2 sprite level index."""
@@ -1595,10 +1595,10 @@ def draw_canister(screen, sc, elapsed):
     screen.blit(core_pool, (cx - core_pool.get_width() // 2, cy - core_pool.get_height() // 2 + 4),
                 special_flags=pygame.BLEND_RGB_ADD)
 
-    # grounding shadow
+    # grounding shadow (sits below the canister so the pink pool stays vivid)
     sh = pygame.Surface((52, 18), pygame.SRCALPHA)
-    pygame.draw.ellipse(sh, (0x08, 0x0B, 0x0E, 110), (0, 0, 52, 18))
-    screen.blit(sh, (cx - 26, cy - 4))
+    pygame.draw.ellipse(sh, (0x08, 0x0B, 0x0E, 90), (0, 0, 52, 18))
+    screen.blit(sh, (cx - 26, cy + 2))
 
     # metallic end caps
     cap_l = pygame.Rect(cx - 26, cy - 12, 10, 24)
@@ -1675,23 +1675,6 @@ def draw_snake(screen, sc, elapsed):
     """Articulated industrial-conduit snake (tail drawn first, head last)."""
     breath = 0.5 + 0.5 * math.sin(elapsed * math.tau * 0.7)
 
-    # bellows joints first (they tuck under the collars)
-    for j in sc.joints:
-        jx, jy = j["c"]
-        ax, ay = j["axis"]
-        if abs(ax) >= abs(ay):  # horizontal joint
-            rect = pygame.Rect(jx - 9, jy - 12, 18, 24)
-            pygame.draw.rect(screen, (0x15, 0x19, 0x1D), rect, border_radius=4)
-            for gx in (jx - 4, jx, jx + 4):
-                pygame.draw.line(screen, (0x23, 0x28, 0x2E), (gx, jy - 10), (gx, jy + 10), 2)
-            pygame.draw.line(screen, (0x2E, 0x35, 0x3C), (rect.x + 3, rect.y + 1), (rect.right - 3, rect.y + 1), 1)
-        else:  # vertical joint
-            rect = pygame.Rect(jx - 12, jy - 9, 24, 18)
-            pygame.draw.rect(screen, (0x15, 0x19, 0x1D), rect, border_radius=4)
-            for gy in (jy - 4, jy, jy + 4):
-                pygame.draw.line(screen, (0x23, 0x28, 0x2E), (jx - 10, gy), (jx + 10, gy), 2)
-            pygame.draw.line(screen, (0x2E, 0x35, 0x3C), (rect.x + 1, rect.y + 3), (rect.x + 1, rect.bottom - 3), 1)
-
     # segments tail -> head
     for seg in reversed(sc.segments):
         cx, cy = seg["c"]
@@ -1748,6 +1731,32 @@ def draw_snake(screen, sc, elapsed):
             _draw_tail(screen, cx, cy, ax, ay)
         elif kind == "head":
             _draw_head(screen, sc, cx, cy, seg["f"], elapsed, breath)
+
+    # bellows joints on top of the collar/tube junctions: dark ribbed
+    # sleeve with a plasma spine, so the glow reads as one continuous
+    # conduit instead of discrete tiles
+    for j in sc.joints:
+        jx, jy = j["c"]
+        ax, ay = j["axis"]
+        if abs(ax) >= abs(ay):  # horizontal joint
+            rect = pygame.Rect(jx - 13, jy - 13, 26, 26)
+            pygame.draw.rect(screen, (0x15, 0x19, 0x1D), rect, border_radius=4)
+            for gx in (jx - 8, jx - 4, jx, jx + 4, jx + 8):
+                pygame.draw.line(screen, (0x26, 0x2D, 0x34), (gx, jy - 11), (gx, jy + 11), 2)
+            pygame.draw.line(screen, (0x33, 0x3B, 0x43), (rect.x + 3, rect.y + 1), (rect.right - 3, rect.y + 1), 1)
+            # plasma spine: continuous light through the connector
+            pygame.draw.rect(screen, _mix(NEON_GREEN, PLASMA_GLASS, 0.45),
+                             pygame.Rect(jx - 13, jy - 2, 26, 5), border_radius=2)
+            pygame.draw.line(screen, PLASMA_CORE, (jx - 10, jy), (jx + 10, jy), 1)
+        else:  # vertical joint
+            rect = pygame.Rect(jx - 13, jy - 13, 26, 26)
+            pygame.draw.rect(screen, (0x15, 0x19, 0x1D), rect, border_radius=4)
+            for gy in (jy - 8, jy - 4, jy, jy + 4, jy + 8):
+                pygame.draw.line(screen, (0x26, 0x2D, 0x34), (jx - 11, gy), (jx + 11, gy), 2)
+            pygame.draw.line(screen, (0x33, 0x3B, 0x43), (rect.x + 1, rect.y + 3), (rect.x + 1, rect.bottom - 3), 1)
+            pygame.draw.rect(screen, _mix(NEON_GREEN, PLASMA_GLASS, 0.45),
+                             pygame.Rect(jx - 2, jy - 13, 5, 26), border_radius=2)
+            pygame.draw.line(screen, PLASMA_CORE, (jx, jy - 10), (jx, jy + 10), 1)
 
 
 def _draw_tail(screen, cx, cy, ax, ay):

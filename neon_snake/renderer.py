@@ -20,8 +20,6 @@ previous score and the particle system).
 
 from __future__ import annotations
 
-import math
-
 import pygame
 
 from . import scene
@@ -30,9 +28,7 @@ from .particles import ParticleSystem
 from .theme import (
     BG_COLOR,
     DIM_TEXT,
-    EYE_COLOR,
     FOOD_COLOR,
-    FOOD_SPARK,
     FONT_NAME,
     GAME_OVER_SHADOW,
     HUD_WHITE,
@@ -42,7 +38,6 @@ from .theme import (
     NEON_GREEN,
     NEON_PINK,
     SNAKE_BODY,
-    SNAKE_HEAD,
     TEXT_COLOR,
     TITLE_SHADOW,
     VEIL,
@@ -61,9 +56,6 @@ class Renderer:
         self._layout = Layout.for_grid(sw, sh, game.width, game.height)
         lay = self._layout
         # Scaled style values, computed once (baselines in theme.py).
-        self._inset = lay.px(2, 2)
-        self._seg_radius = lay.px(8, 4)
-        self._eye_radius = lay.px(3, 2)
         self._hud_gap = lay.px(12, 6)
         self._title_shadow_off = lay.px(3, 2)
         self._menu_prompt_dy = lay.px(70)
@@ -83,7 +75,6 @@ class Renderer:
         self._prev_score = game.score
         # Static scene: one-time bake of the city flanks, arena, gantry.
         self._scene = scene.Scene(lay)
-        self._head_glow = self._build_head_glow()
         self._veil = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         self._veil.fill(VEIL)
         self._hud_font = pygame.font.SysFont(FONT_NAME, lay.px(28, 16))
@@ -117,9 +108,12 @@ class Renderer:
         scene.draw_static_layers(self.screen, scn, lay)
         if game.state is not GameState.MENU:
             # MENU keeps the field clear so overlay text is never obscured.
-            # Entity draw passes land in the entity unit; interim classic art.
-            self._draw_food(game, elapsed)
-            self._draw_snake(game)
+            # (3) entities: glow pooling, headlight cones, canister, snake
+            scn.sync(game)
+            scene.draw_glow_pooling(self.screen, scn, elapsed)
+            scene.draw_headlight_cones(self.screen, scn, elapsed)
+            scene.draw_canister(self.screen, scn, elapsed)
+            scene.draw_snake(self.screen, scn, elapsed)
         self._particles.update(dt)
         self._particles.draw(self.screen)
         # (4, static part) foreground corner cables over the flanks
@@ -139,72 +133,6 @@ class Renderer:
             lay.off_x + x * lay.cell + lay.cell // 2,
             lay.off_y + y * lay.cell + lay.cell // 2,
         )
-
-    # -- static surfaces ---------------------------------------------------
-
-    def _build_head_glow(self) -> pygame.Surface:
-        """Pre-render the soft translucent glow behind the snake head."""
-        radius = int(self._layout.cell * 0.95)
-        surf = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
-        center = (radius, radius)
-        pygame.draw.circle(surf, (*SNAKE_HEAD, 35), center, radius)
-        pygame.draw.circle(surf, (*SNAKE_HEAD, 45), center, int(radius * 0.6))
-        return surf
-
-    # -- board elements ------------------------------------------------------
-
-    def _draw_food(self, game: Game, elapsed: float) -> None:
-        """Draw the pulsing food orb with its glow halo."""
-        cx, cy = self._cell_center(*game.food)
-        pulse = 1.0 + 0.18 * math.sin(elapsed * 5.0)
-        radius = max(2, int(self._layout.cell * 0.30 * pulse))
-        halo_radius = int(radius * 2.1)
-        halo = pygame.Surface(
-            (halo_radius * 2 + 2, halo_radius * 2 + 2), pygame.SRCALPHA
-        )
-        pygame.draw.circle(
-            halo, (*FOOD_COLOR, 50), (halo_radius + 1, halo_radius + 1), halo_radius
-        )
-        self.screen.blit(halo, (cx - halo_radius - 1, cy - halo_radius - 1))
-        pygame.draw.circle(self.screen, FOOD_COLOR, (cx, cy), radius)
-        spark_offset = max(1, radius // 3)
-        pygame.draw.circle(
-            self.screen,
-            FOOD_SPARK,
-            (cx - spark_offset, cy - spark_offset),
-            max(1, radius // 4),
-        )
-
-    def _draw_snake(self, game: Game) -> None:
-        """Draw the glow, the rounded body segments and the head with eyes."""
-        lay = self._layout
-        head_x, head_y = game.snake[0]
-        hx, hy = self._cell_center(head_x, head_y)
-        glow = self._head_glow
-        self.screen.blit(
-            glow, (hx - glow.get_width() // 2, hy - glow.get_height() // 2)
-        )
-        for index, (x, y) in enumerate(game.snake):
-            color = SNAKE_HEAD if index == 0 else SNAKE_BODY
-            rect = pygame.Rect(
-                lay.off_x + x * lay.cell + self._inset,
-                lay.off_y + y * lay.cell + self._inset,
-                lay.cell - 2 * self._inset,
-                lay.cell - 2 * self._inset,
-            )
-            pygame.draw.rect(self.screen, color, rect, border_radius=self._seg_radius)
-        self._draw_eyes(game, hx, hy)
-
-    def _draw_eyes(self, game: Game, hx: int, hy: int) -> None:
-        """Draw two eyes on the head, oriented along the travel direction."""
-        dx, dy = game.direction.delta
-        px, py = -dy, dx  # perpendicular to travel
-        cell = self._layout.cell
-        forward, side = cell * 0.18, cell * 0.20
-        for sign in (-1, 1):
-            ex = int(hx + dx * forward + px * side * sign)
-            ey = int(hy + dy * forward + py * side * sign)
-            pygame.draw.circle(self.screen, EYE_COLOR, (ex, ey), self._eye_radius)
 
     # -- HUD ------------------------------------------------------------------
 
