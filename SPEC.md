@@ -1,6 +1,7 @@
 # Neon Snake — SPEC (frozen contract v1)
 
-Authoritative technical contract for all agents. Changes only by the orchestrator.
+Authoritative technical contract for all agents. Change process: main agent
+proposes → QA subagent reviews (see `AGENTS.md`) → commit.
 
 ## 1. Product
 
@@ -12,7 +13,7 @@ tick-based; rendering targets 60 FPS.
 
 ```
 neon-snake/                  repo root (git branch main)
-├── PLAN.md                  orchestration plan (build phase complete; history in git)
+├── AGENTS.md                agent entry point: workflow, invariants, QA gate
 ├── SPEC.md                  this file
 ├── .gitignore
 ├── run_game.py              top-level entry: from neon_snake.main import main; main()
@@ -116,7 +117,7 @@ Semantics:
   PAUSED — dim screen + "PAUSED".
 - Juice: particle burst on eat (10–16 particles, ~0.4 s, fading); keep 60 FPS.
 
-## 8. Build contract (`dev2`)
+## 8. Build contract
 
 - `build.py`: run from repo root with the repo venv; invoke PyInstaller with
   `--noconfirm --onefile --windowed --name NeonSnake --icon assets/icon.ico run_game.py`
