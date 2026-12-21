@@ -31,7 +31,7 @@ neon-snake/                  repo root (git branch main)
 │   ├── renderer.py          # all pygame drawing lives here
 │   └── main.py              # loop, input, states, CLI arg parsing
 ├── tests/                   pytest suite (headless): test_core.py,
-│   │                        # test_windowed_presentation.py
+│   │                        # test_theme.py, test_windowed_presentation.py
 └── scripts/
     ├── venv_util.py         # shared repo-venv resolution (build.py + scripts)
     ├── run_tests.py         # headless pytest runner (propagates exit code)
