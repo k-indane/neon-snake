@@ -32,7 +32,6 @@ from .theme import (
     DIM_TEXT,
     FOOD_COLOR,
     FONT_NAME,
-    GAME_OVER_SHADOW,
     HUD_WHITE,
     HUD_LINE,
     Layout,
@@ -41,7 +40,6 @@ from .theme import (
     NEON_PINK,
     SNAKE_BODY,
     TEXT_COLOR,
-    TITLE_SHADOW,
     VEIL,
 )
 
@@ -61,7 +59,6 @@ class Renderer:
         self._hud_gap = lay.px(12, 6)
         self._neon_pad = 12  # bloom padding baked into cached neon text
         self._neon_cache = {}  # (text, color, font id) -> 3 (glow, core) variants
-        self._title_shadow_off = lay.px(3, 2)
         self._menu_prompt_dy = lay.px(70)
         self._menu_controls_dy = lay.px(40)
         self._menu_gap = lay.px(28, 16)
@@ -264,13 +261,7 @@ class Renderer:
                 y += self._menu_line_h
         elif game.state is GameState.GAME_OVER:
             self._veil_blit()
-            self._draw_title(
-                "GAME OVER",
-                cx,
-                height // 3,
-                color=FOOD_COLOR,
-                shadow=GAME_OVER_SHADOW,
-            )
+            self._draw_title("GAME OVER", cx, height // 3, color=FOOD_COLOR)
             self._center_text(
                 f"Score {game.score}    Best {game.best}",
                 self._big_font,
@@ -288,9 +279,7 @@ class Renderer:
         elif game.state is GameState.PAUSED:
             self._veil_blit()
             cy = height // 2
-            self._center_text(
-                "PAUSED", self._title_font, TEXT_COLOR, cx, cy - self._pause_title_dy
-            )
+            self._draw_title("PAUSED", cx, cy - self._pause_title_dy, color=TEXT_COLOR)
             if music_volume is None:
                 self._center_text(
                     "no music track in assets/music",
@@ -351,11 +340,15 @@ class Renderer:
         cx: int,
         cy: int,
         color: tuple[int, int, int] = SNAKE_BODY,
-        shadow: tuple[int, int, int] = TITLE_SHADOW,
     ) -> None:
-        """Render the big title with a soft offset shadow."""
-        surf = self._title_font.render(text, True, color)
-        shad = self._title_font.render(text, True, shadow)
-        rect = surf.get_rect(center=(cx, cy))
-        self.screen.blit(shad, rect.move(self._title_shadow_off, self._title_shadow_off))
-        self.screen.blit(surf, rect)
+        """Render the big title as a neon tube (cached bloom, steady phase)."""
+        glow, core = self._neon_variants(text, color, self._title_font)[2]
+        rect = core.get_rect(center=(cx, cy))
+        pad = self._neon_pad
+        # Two additive passes: one pass of the bloom is too faint for the
+        # pink/white titles to read as tube glow on the veiled dark field.
+        self.screen.blit(glow, rect.move(-pad, -pad),
+                         special_flags=pygame.BLEND_RGB_ADD)
+        self.screen.blit(glow, rect.move(-pad, -pad),
+                         special_flags=pygame.BLEND_RGB_ADD)
+        self.screen.blit(core, rect)
